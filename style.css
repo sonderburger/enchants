@@ -265,3 +265,11 @@ tr.bop td { color: var(--muted, #9a9aa8); }
   background: #fff3b0; box-shadow: 0 0 6px 2px #f2c14e, 0 0 12px 4px #ff9d2e88; }
 .spark:nth-child(3n) { width: 3px; height: 3px; }
 #roster-list .more { color: var(--muted); font-style: italic; border-style: dashed; }
+#ebudget-out { display: inline-block; transform-origin: 30% 60%; position: relative; z-index: 5; }
+#ebudget-out.boom { animation: boom .9s cubic-bezier(.2,.9,.3,1); }
+@keyframes boom {
+  0% { transform: scale(1); }
+  18% { transform: scale(3.6) rotate(-8deg); color: #fff6c8; text-shadow: 0 0 14px #f2c14e, 0 0 28px #ff9d2e; }
+  40% { transform: scale(3) rotate(4deg); text-shadow: 0 0 10px #f2c14e; }
+  100% { transform: scale(1) rotate(0); text-shadow: none; }
+}

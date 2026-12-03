@@ -121,6 +121,7 @@ function unlimitedBudget(animate = true) {
     $("#ebudget-out").textContent = "∞";
     renderAll();
     pulse($(".controls"), "slam");
+    pulse($("#ebudget-out"), "boom");
     sparks($("#ebudget"));
   });
 }
