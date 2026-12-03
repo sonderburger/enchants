@@ -365,9 +365,9 @@ function vatsOptions(slot) {
   const cur = current(slot);
   const all = slotOptions(slot).filter(o => o.k !== cur?.key);
   const known = all.filter(o => o.e.k).sort((a, b) => b.s - a.s);
-  const keep = known.slice(0, 6);
+  const keep = known.slice(0, 3);
   const sel = S.ench[slot] && all.find(o => o.k === S.ench[slot]);
-  if (sel && !keep.includes(sel)) keep.push(sel);
+  if (sel && !keep.includes(sel)) keep[keep.length ? keep.length - 1 : 0] = sel;   // the queued pick always shows
   return keep.sort((a, b) => b.s - a.s);
 }
 function renderVats() {
