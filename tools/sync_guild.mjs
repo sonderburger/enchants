@@ -15,7 +15,7 @@ const RULESET = env.RULESET_ID || "1";            // 1 = PvP
 const FACTION = (env.AH_FACTION || "horde").toLowerCase();
 
 const CLASS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest", 7: "Shaman", 8: "Mage", 9: "Warlock", 11: "Druid" };
-const SLOT = { HEAD: "Head", NECK: "Necklace", BACK: "Cloak", CHEST: "Chest", WRIST: "Bracer", HANDS: "Gloves", FEET: "Boots", LEGS: "Legs", MAIN_HAND: "Weapon", OFF_HAND: "Off-hand" };
+const SLOT = { HEAD: "Head", NECK: "Necklace", BACK: "Cloak", CHEST: "Chest", WRIST: "Bracer", HANDS: "Gloves", FEET: "Boots", LEGS: "Legs", MAIN_HAND: "Weapon", OFF_HAND: "Off-hand", RANGED: "Ranged" };
 const TEMP = /poison|spellstone|firestone|flametongue|frostbrand|windfury|rockbiter|sharpening|weightstone|wizard oil|mana oil|frost oil|shadow oil/i;
 
 if (!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET) {

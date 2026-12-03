@@ -6,7 +6,7 @@ const CLASSES = {
   Rogue: { id: 4, color: "#FFF468" }, Priest: { id: 5, color: "#FFFFFF" }, Shaman: { id: 7, color: "#0070DD" },
   Mage: { id: 8, color: "#3FC7EB" }, Warlock: { id: 9, color: "#8788EE" }, Druid: { id: 11, color: "#FF7C0A" },
 };
-const SLOT_ORDER = ["Weapon", "Off-hand", "Head", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Legs", "Boots"];
+const SLOT_ORDER = ["Weapon", "Off-hand", "Ranged", "Head", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Legs", "Boots"];
 const ARMOR = { Head: "Head", Necklace: "Necklace", Cloak: "Cloak", Chest: "Chest", Bracer: "Bracer", Gloves: "Gloves", Legs: "Legs", Boots: "Boots" };
 // plain "Weapon -" enchants go on any weapon, "2H Weapon -" only on two-handers
 const inGroup = (e, g) => e.g === g || (g === "2H" && e.g === "1H") || (e.gs && e.gs.includes(g));
@@ -17,6 +17,8 @@ const SETUP_GROUPS = {
   "1H+OH": { Weapon: "1H", "Off-hand": "Held", ...ARMOR },
   "1H": { Weapon: "1H", ...ARMOR },
 };
+// enchantable slots for the current setup (ranged hunters also get their bow or gun)
+function slotGroups() { const g = SETUP_GROUPS[S.setup] || {}; return S.spec?.ranged ? { ...g, Ranged: "Ranged" } : g; }
 // weapon setups a spec actually uses (from its BiS list), plus whatever the character has equipped right now
 function allowedSetups(spec) {
   const list = [...(spec.weapons || [spec.weapon])];
@@ -36,7 +38,7 @@ function fillSetupSelect(spec) {
   for (const o of $("#weapon").options) { o.hidden = o.disabled = !ok.includes(o.value); }
   $("#weapon").disabled = ok.length < 2;
 }
-const SLOT_LABEL = { Weapon: "Main hand", "Off-hand": "Off hand" };
+const SLOT_LABEL = { Weapon: "Main hand", "Off-hand": "Off hand", Ranged: "Ranged" };
 const GROUP_LABEL = { "2H": "Two-hander", "1H": "One-hand weapon", Shield: "Shield", Held: "Held off-hand" };
 
 const ICON = n => `https://wow.zamimg.com/images/wow/icons/large/${n}.jpg`;
@@ -237,7 +239,7 @@ function setupFromMember(m) {
 function current(slot) {          // what the selected guild member already has in a slot
   const m = S.member;
   if (!m) return null;
-  const group = SETUP_GROUPS[S.setup][slot];
+  const group = slotGroups()[slot];
   if ((slot === "Weapon" || slot === "Off-hand" || slot === "Necklace") && !m.items?.[slot]) return { empty: true };
   if (m.checked) {                                     // full per-slot lookup from wowaudit
     if (!m.checked.includes(slot)) return { unknown: true };
@@ -254,7 +256,7 @@ function current(slot) {          // what the selected guild member already has 
 
 /* ------------------------------------------------------------------ option lists */
 function slotOptions(slot, trim, full) {      // full: every option, not just the good-value ones (for the ranked lists)
-  const spec = S.spec, group = SETUP_GROUPS[S.setup][slot];
+  const spec = S.spec, group = slotGroups()[slot];
   if (!group) return [];
   const all = Object.entries(S.cat.enchants).filter(([, e]) => inGroup(e, group))
     .map(([k, e]) => ({ k, e, s: score(k, spec, slot), ...enchantCost(k) })).filter(o => o.s > 0)
@@ -279,7 +281,7 @@ function slotOptions(slot, trim, full) {      // full: every option, not just th
   }
   return list;
 }
-function activeSlots() { return SLOT_ORDER.filter(s => SETUP_GROUPS[S.setup][s]); }
+function activeSlots() { return SLOT_ORDER.filter(s => slotGroups()[s]); }
 function slotLocked(slot) {        // guild mode: slot already enchanted and we're not upgrading
   const cur = current(slot);
   return !!cur && (cur.empty || (!!cur.text && !S.upgrade));
@@ -363,7 +365,7 @@ function matsTip(key) {
 function renderEnchants() {
   const box = $("#enchant-rows"); box.replaceChildren();
   for (const slot of activeSlots()) {
-    const group = SETUP_GROUPS[S.setup][slot];
+    const group = slotGroups()[slot];
     const cur = current(slot);
     const opts = slotOptions(slot, true);
     const label = el("div", { class: "slot" }, el("b", { text: SLOT_LABEL[slot] || slot }));
@@ -408,7 +410,7 @@ function renderEnchants() {
 }
 
 /* ---- body map: every enchant slot pointed at the character, with its options underneath ---- */
-const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: ["Head", "Cloak", "Gloves", "Off-hand", "Boots"] };
+const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: ["Head", "Cloak", "Gloves", "Off-hand", "Ranged", "Boots"] };
 // where each slot's line lands on the render (% of the 480x720 box), by race and gender
 const ANCHORS = {
   "Troll-MALE":    { Necklace: [50, 39.5], Chest: [50, 46], Bracer: [32, 52], Weapon: [26, 62.5], Legs: [50, 66], Cloak: [65, 34], Gloves: [71.5, 57], "Off-hand": [74, 62], Boots: [60, 79] },
@@ -429,12 +431,13 @@ const ANCHORS = {
   outline:         { Necklace: [50, 21], Chest: [45, 30], Bracer: [29, 45], Weapon: [26, 53], Legs: [44, 72], Cloak: [66, 25], Gloves: [72, 49], "Off-hand": [74, 54], Boots: [56, 95] },
 };
 // head sits a little above the neck on every model
+for (const a of Object.values(ANCHORS)) if (a.Necklace) a.Ranged ||= [a.Cloak[0] + 4, a.Cloak[1] + 6];   // bow or gun slung on the back
 for (const a of Object.values(ANCHORS)) if (a.Necklace) a.Head ||= [a.Necklace[0] + 1, a.Necklace[1] - (a === ANCHORS.outline ? 11 : 7)];
-const VATS_NAME = { Head: "head", Necklace: "neck", Chest: "chest", Bracer: "wrists", Weapon: "main hand", Legs: "legs",
+const VATS_NAME = { Ranged: "ranged", Head: "head", Necklace: "neck", Chest: "chest", Bracer: "wrists", Weapon: "main hand", Legs: "legs",
   Cloak: "back", Gloves: "hands", "Off-hand": "off hand", Boots: "feet" };
 const shortName = n => n.replace(/^Enchant [^-]+- /, "").replace(/ \(.*\)$/, "").replace(/^(2H Weapon|Weapon|Bracer|Chest|Cloak|Gloves|Boots|Shield|Necklace|Off-Hand) - /, "");
 function vatsState(slot) {
-  if (!SETUP_GROUPS[S.setup][slot]) return { code: "-", cls: "na", line1: "nothing to enchant" };
+  if (!slotGroups()[slot]) return { code: "-", cls: "na", line1: "nothing to enchant" };
   const cur = current(slot);
   const queued = !!S.ench[slot];
   if (cur?.empty) return { code: "-", cls: "na", line1: "nothing equipped" };
@@ -447,10 +450,10 @@ function vatsState(slot) {
   return { code: queued ? "⏳" : "·", cls: queued ? "plan" : "unk", line1: queued ? "queued" : "pick an enchant" };
 }
 function vatsOptions(slot) {
-  if (!SETUP_GROUPS[S.setup][slot] || current(slot)?.empty) return [];
+  if (!slotGroups()[slot] || current(slot)?.empty) return [];
   const cur = current(slot);
   const lim = S.preset === "bis" ? Infinity : +$("#ebudget").value * 10000;      // only what fits the budget
-  const ranked = slotOptions(slot, false, true).filter(o => o.k === cur?.key || o.k === S.ench[slot] || (o.e.k && o.c <= lim))
+  const ranked = slotOptions(slot, false, true).filter(o => o.k === cur?.key || o.k === S.ench[slot] || (o.e.k && o.c <= lim && (!o.unknown || lim === Infinity)))
     .sort((a, b) => b.s - a.s || a.c - b.c);
   ranked.forEach((o, i) => { o.rank = i + 1; o.owned = o.k === cur?.key; });
   const keep = ranked.slice(0, 3);
@@ -488,7 +491,7 @@ function renderVats() {
           el("span", { class: "q", text: o.owned ? "✅" : q ? "⏳" : `#${o.rank}` }),
           el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x === 1 && !o.owned ? " (AH)" : "") + (o.e.bop && !o.owned ? " · BoP" : "") + (o.owned ? ` · yours #${o.rank}` : "") }),
           el("span", { class: "st", text: o.e.st }),
-          el("span", { class: "pr", text: o.owned ? "have it" : (o.unknown ? "≥" : "") + money(o.c, true) })));
+          el("span", { class: "pr", text: o.owned ? "have it" : o.unknown && !o.c ? "no AH price" : (o.unknown ? "≥" : "") + money(o.c, true) })));
       })) : null);
   }));
   const rk = `${m?.race}-${m?.gender}`;
