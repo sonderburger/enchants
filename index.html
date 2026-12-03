@@ -60,7 +60,7 @@
           <option value="2H">Two-hander</option>
           <option value="DW">Dual wield</option>
           <option value="1H+Shield">One-hand + shield</option>
-          <option value="1H+OH">One-hand + off-hand item</option>
+          <option value="1H+OH">Main-hand + off-hand</option>
           <option value="1H">One-hand only</option>
         </select>
       </div>
@@ -117,16 +117,13 @@
       <div class="copyblock">
         <div class="copyhead"><h3>TSM search</h3><button class="copy" data-copy="tsm-all">Copy</button></div>
         <textarea id="tsm-all" readonly rows="3"></textarea>
-        <div class="copyhead"><h3>Whisper to Burger</h3><button class="copy" data-copy="whisper">Copy</button></div>
-        <textarea id="whisper" readonly rows="2"></textarea>
       </div>
-      <details class="enchanter" id="enchanter">
-        <summary>Enchanter only</summary>
-        <p class="hint">Paste into chat in-game to open a ProEnchanters work order with these enchants already added.</p>
-        <label class="lbl" for="pe-name">Customer</label>
+      <div class="enchanter">
+        <h3>Send this to Burger on Discord</h3>
+        <label class="lbl" for="pe-name">Your character</label>
         <input id="pe-name" type="text" placeholder="First Last" spellcheck="false">
         <div id="pe-macros"></div>
-      </details>
+      </div>
     </section>
   </div>
 </main>

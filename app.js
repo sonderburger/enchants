@@ -15,6 +15,22 @@ const SETUP_GROUPS = {
   "1H+OH": { Weapon: "1H", "Off-hand": "Held", ...ARMOR },
   "1H": { Weapon: "1H", ...ARMOR },
 };
+const CLASS_SETUPS = {                // weapon setups each class can actually use
+  Warrior: ["2H", "DW", "1H+Shield"], Paladin: ["2H", "1H+Shield", "1H+OH"], Hunter: ["2H", "DW"],
+  Rogue: ["DW"], Priest: ["2H", "1H+OH"], Shaman: ["2H", "1H+Shield", "1H+OH"],
+  Mage: ["2H", "1H+OH"], Warlock: ["2H", "1H+OH"], Druid: ["2H", "1H+OH"],
+};
+function fitSetup(setup, cls) {
+  const ok = CLASS_SETUPS[cls] || Object.keys(SETUP_GROUPS);
+  if (ok.includes(setup)) return setup;
+  if (setup === "1H" && ok.includes("1H+OH")) return "1H+OH";
+  if (setup === "1H" && ok.includes("1H+Shield")) return "1H+Shield";
+  return ok[0];
+}
+function fillSetupSelect(cls) {
+  const ok = CLASS_SETUPS[cls] || Object.keys(SETUP_GROUPS);
+  for (const o of $("#weapon").options) { o.hidden = o.disabled = !ok.includes(o.value); }
+}
 const SLOT_LABEL = { Weapon: "Main hand", "Off-hand": "Off hand" };
 const GROUP_LABEL = { "2H": "Two-hander", "1H": "One-hand weapon", Shield: "Shield", Held: "Held off-hand" };
 
@@ -366,11 +382,6 @@ function renderShopping() {
   const names = [...new Set([...mats, ...cons].map(([id]) => iname(id)))];
   $("#tsm-all").value = names.map(n => `${n}/exact`).join(";");
 
-  const SHORT = { Weapon: "MH", "Off-hand": "OH", Necklace: "neck", Cloak: "cloak", Chest: "chest", Bracer: "bracer", Gloves: "gloves", Boots: "boots" };
-  const picks = SLOT_ORDER.filter(s => S.ench[s]).map(s => `${S.cat.enchants[S.ench[s]].n.split(" - ").pop()} (${SHORT[s]})`);
-  let w = picks.length ? `Hi Burger! Could you do: ${picks.join(", ")}? I'll bring the mats.` : "";
-  if (w.length > 255) w = `Hi Burger! Could you do ${picks.length} enchants (${picks.map(p => p.replace(/ \(.*/, "")).join(", ")})? Mats ready.`.slice(0, 255);
-  $("#whisper").value = w;
   renderMacros();
 }
 function renderMacros() {
@@ -378,7 +389,7 @@ function renderMacros() {
   const keys = SLOT_ORDER.filter(s => S.ench[s]).map(s => S.ench[s]);
   const name = $("#pe-name").value.trim().toLowerCase().replace(/["\\]/g, "");
   if (!keys.length) { box.append(el("p", { class: "hint", text: "Pick some enchants first." })); return; }
-  if (!name) { box.append(el("p", { class: "warn", text: "Enter the customer's name (First Last)." })); return; }
+  if (!name) { box.append(el("p", { class: "warn", text: "Enter your character's name (First Last)." })); return; }
   const head = `/run local n="${name}" CreateCusWorkOrder(n) for _,k in ipairs({`;
   const head2 = `/run local n="${name}" for _,k in ipairs({`;
   const tail = `}) do AddRequestedEnchant(n,k) end`;
@@ -391,7 +402,7 @@ function renderMacros() {
   if (cur.length) macros.push(build(cur, !macros.length));
   macros.forEach((m, i) => {
     const id = "pe-m" + i;
-    box.append(el("div", { class: "copyhead" }, el("h3", { text: macros.length > 1 ? `Paste ${i + 1} of ${macros.length}` : "Work order" }),
+    box.append(el("div", { class: "copyhead" }, el("span", { class: "muted", text: macros.length > 1 ? `Part ${i + 1} of ${macros.length}` : "" }),
       el("button", { class: "copy", "data-copy": id, text: "Copy" })),
       el("textarea", { id, readonly: true, rows: 2 }, m));
   });
@@ -428,7 +439,8 @@ function chooseClass(name, keepSpec) {
 }
 function chooseSpec(spec, restore) {
   S.spec = spec;
-  S.setup = setupFromMember(S.member) || spec.weapon;
+  S.setup = fitSetup(setupFromMember(S.member) || spec.weapon, spec.cls);
+  fillSetupSelect(spec.cls);
   $("#weapon").value = S.setup;
   S.qty = {};
   renderSpecs();

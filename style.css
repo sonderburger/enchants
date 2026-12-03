@@ -148,6 +148,7 @@ textarea { width: 100%; resize: vertical; border-radius: 8px; border: 1px solid 
 button.copy { padding: 5px 12px; font-size: 12px; }
 button.copy.done { border-color: var(--good); color: var(--good); }
 .enchanter { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.enchanter h3 { margin-bottom: 10px; }
 .enchanter summary { cursor: pointer; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .07em; }
 .enchanter[open] summary { color: var(--gold); margin-bottom: 8px; }
 .enchanter #pe-name { max-width: 320px; margin-bottom: 8px; }
