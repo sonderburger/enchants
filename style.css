@@ -258,3 +258,6 @@ footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 30px; color: var(--m
 tr.bop td { color: var(--muted, #9a9aa8); }
 .copyhead h3 .part { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .enchanter .copyhead { margin: 0 0 6px; } .enchanter .copyhead h3 { margin: 0; }
+.char-card .nm .armory { font-weight: 400; font-size: 12.5px; margin-left: 10px; }
+.char-card .ds.miss { color: #ff6d5e; }
+.char-card .ds.ok { color: var(--good, #6dff8e); }
