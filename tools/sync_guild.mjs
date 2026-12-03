@@ -61,7 +61,16 @@ async function syncPrices() {
   const index = await get(`/data/wow/ruleset/${RULESET}/auctions/`, DYN);
   const houses = index?.auctions || index?.houses || [];
   console.log("auction houses:", JSON.stringify(houses.map(h => [h.id, h.name])));
-  const house = houses.find(h => (h.name || "").toLowerCase().includes(FACTION)) || { id: FACTION === "horde" ? 6 : 2 };
+  if (env.PROBE_HOUSES) {                    // one-off: compare every house of our faction
+    for (const h of houses.filter(h => (h.name || "").toLowerCase().includes(FACTION))) {
+      const d = await get(`/data/wow/ruleset/${RULESET}/auctions/${h.id}`, DYN).catch(() => null);
+      const m = {};
+      for (const a of d?.auctions || []) { const id = a.item?.id; if (![14344, 16204, 16203, 11178, 11176].includes(id)) continue;
+        const u = a.unit_price ?? (a.buyout ? Math.round(a.buyout / (a.quantity || 1)) : null); if (u && (!m[id] || u < m[id])) m[id] = u; }
+      console.log(`house ${h.id}: ${d?.auctions?.length ?? 0} auctions, sample mins ${JSON.stringify(m)}`);
+    }
+  }
+  const house = (env.AH_HOUSE && { id: env.AH_HOUSE, name: `house ${env.AH_HOUSE}` }) || houses.find(h => (h.name || "").toLowerCase().includes(FACTION)) || { id: FACTION === "horde" ? 6 : 2 };
   const min = {}, qty = {};
   let seen = 0;
   for (const path of [`/data/wow/ruleset/${RULESET}/auctions/${house.id}`, `/data/wow/ruleset/${RULESET}/auctions/${house.id}/commodities`]) {
