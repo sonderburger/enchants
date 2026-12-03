@@ -646,7 +646,7 @@ function chooseSpec(spec, restore) {
   if (restore) Object.assign(S, restore); else { autoConsumables(+$("#cbudget").value); S.preset === "bis" ? unlimitedBudget() : budgetLoadout(); }
   const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
     text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
-  $("#guide-link").replaceChildren("Picks follow ", g, " - hover any item in the shopping list for its Wowhead tooltip.");
+  $("#guide-link").replaceChildren(g);
   location.hash = S.member ? "c=" + memberSlug(S.member) + "&s=" + spec.id : "s=" + spec.id;
   renderAll();
 }
