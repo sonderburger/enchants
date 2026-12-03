@@ -1,0 +1,530 @@
+"use strict";
+/* Raid Kit Planner */
+
+const CLASSES = {
+  Warrior: { id: 1, color: "#C69B6D" }, Paladin: { id: 2, color: "#F48CBA" }, Hunter: { id: 3, color: "#AAD372" },
+  Rogue: { id: 4, color: "#FFF468" }, Priest: { id: 5, color: "#FFFFFF" }, Shaman: { id: 7, color: "#0070DD" },
+  Mage: { id: 8, color: "#3FC7EB" }, Warlock: { id: 9, color: "#8788EE" }, Druid: { id: 11, color: "#FF7C0A" },
+};
+const SLOT_ORDER = ["Weapon", "Off-hand", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Boots"];
+const ARMOR = { Necklace: "Necklace", Cloak: "Cloak", Chest: "Chest", Bracer: "Bracer", Gloves: "Gloves", Boots: "Boots" };
+const SETUP_GROUPS = {
+  "2H": { Weapon: "2H", ...ARMOR },
+  "DW": { Weapon: "1H", "Off-hand": "1H", ...ARMOR },
+  "1H+Shield": { Weapon: "1H", "Off-hand": "Shield", ...ARMOR },
+  "1H+OH": { Weapon: "1H", "Off-hand": "Held", ...ARMOR },
+  "1H": { Weapon: "1H", ...ARMOR },
+};
+const SLOT_LABEL = { Weapon: "Main hand", "Off-hand": "Off hand" };
+const GROUP_LABEL = { "2H": "Two-hander", "1H": "One-hand weapon", Shield: "Shield", Held: "Held off-hand" };
+
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+
+const S = {
+  cat: null, guild: null, mode: "guild",
+  member: null, cls: null, spec: null, setup: "2H",
+  ench: {},            // slot -> enchant key
+  cons: {},            // category -> Set(item ids)
+  qty: {},             // category -> number
+  upgrade: false,
+};
+
+/* ------------------------------------------------------------------ money */
+function money(c, short) {
+  if (c == null || !isFinite(c)) return "?";
+  c = Math.round(c);
+  const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cp = c % 100;
+  if (g) return short || g >= 10 ? `${g}g${s ? " " + s + "s" : ""}` : `${g}g ${s}s`;
+  if (s) return `${s}s${cp ? " " + cp + "c" : ""}`;
+  return `${cp}c`;
+}
+const price = id => S.cat.items[id]?.p ?? null;
+const iname = id => S.cat.items[id]?.n ?? `Item ${id}`;
+
+/* ------------------------------------------------------------------ scoring */
+const ALLSTATS = ["str", "agi", "sta", "int", "spi"];
+function score(key, spec, slot) {
+  const e = S.cat.enchants[key], w = spec.w;
+  let s = 0;
+  for (const [t, v] of Object.entries(e.t)) {
+    if (t === "allstats") s += v * ALLSTATS.reduce((a, k) => a + (w[k] || 0), 0);
+    else if (t.startsWith("school_")) s += v * (w[t] ?? (w.sp ? w.sp * .15 : 0));
+    else if (t === "res") s += v * .08;
+    else if (t === "threatDown") s += spec.role === "Tank" ? -5 : spec.role === "Melee" ? 3 : 5;
+    else s += v * (w[t] || 0);
+  }
+  const bis = spec.bis[slot] || [];
+  if (s > 0 && bis[0] === key) s *= 1.15; else if (s > 0 && bis.includes(key)) s *= 1.05;
+  return s;
+}
+function enchantCost(key) {
+  const e = S.cat.enchants[key];
+  let c = 0, unknown = false;
+  for (const [id, q] of e.m) { const p = price(id); if (p == null) unknown = true; else c += p * q; }
+  return { c, unknown };
+}
+
+/* ------------------------------------------------------------------ guild enchant matching */
+const WORDS = [
+  [/all stats|all attributes/, "allstats"], [/all resist/, "allres"], [/strength/, "str"], [/agility/, "agi"],
+  [/stamina/, "sta"], [/intellect/, "int"], [/spirit/, "spi"], [/defense/, "def"], [/armor/, "armor"],
+  [/healing/, "heal"], [/spell power|spell damage|damage and healing/, "sp"], [/mana (per|every) 5|mp5/, "mp5"],
+  [/arcane (spell )?damage/, "school_arcane"], [/fire (spell )?damage/, "school_fire"], [/frost (spell )?damage/, "school_frost"],
+  [/holy (spell )?damage/, "school_holy"], [/nature (spell )?damage/, "school_nature"], [/shadow (spell )?damage/, "school_shadow"],
+  [/(weapon )?damage/, "dmg"],
+];
+const NAMED = [
+  [/crusader/, "Crusader"], [/fiery/, "Fiery Weapon"], [/icy chill/, "Icy Chill"], [/lifesteal/, "Lifestealing"],
+  [/unholy/, "Unholy Weapon"], [/revelation/, "Revelation"], [/insight/, "Insight"], [/recovery/, "Recovery"],
+  [/winter'?s might/, "Winter's Might"], [/spellblasting/, "Spellblasting"], [/minor speed/, "Minor Speed"],
+  [/run speed|movement speed|speed/, "Speed"], [/subtlety|threat/, "Subtlety"], [/haste/, "Minor Haste"],
+  [/block/, "Lesser Block"], [/critical/, "Critical Strike"], [/dodge/, "Dodge"],
+];
+function matchEnchant(text, group) {
+  const t = text.toLowerCase();
+  const cands = Object.entries(S.cat.enchants).filter(([, e]) => e.g === group);
+  const named = t.match(/^enchant (.+?)\s*(\(|$)/);
+  if (named) { const hit = cands.find(([, e]) => e.n.toLowerCase() === named[1]); if (hit) return hit[0]; }
+  for (const [re, nm] of NAMED) if (re.test(t)) {
+    const hit = cands.filter(([, e]) => e.n.toLowerCase().endsWith(" - " + nm.toLowerCase()));
+    if (hit.length) return hit[0][0];
+  }
+  const tags = {};
+  for (const part of t.split(/,| and /)) {
+    const num = part.match(/[+-]?\s*(\d+)/);
+    if (!num) continue;
+    for (const [re, k] of WORDS) if (re.test(part)) { tags[k] = (tags[k] || 0) + Number(num[1]); break; }
+  }
+  if (!Object.keys(tags).length) return null;
+  const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]);
+  const hit = cands.filter(([, e]) => same(e.t, tags)).sort((a, b) => b[1].k - a[1].k);
+  return hit[0]?.[0] ?? null;
+}
+// wowaudit gives item names, not item types, so the weapon setup is a best guess the user can change
+const SHIELDY = /buckler|shield|aegis|bulwark|immovable object|defender|barrier|bastion|protector/i;
+function setupFromMember(m) {
+  if (!m?.items) return null;
+  const mh = m.items.Weapon, oh = m.items["Off-hand"];
+  if (!oh) return mh ? "2H" : null;
+  if (SHIELDY.test(oh)) return "1H+Shield";
+  if (["Warrior", "Rogue", "Hunter"].includes(m.cls) || (m.cls === "Shaman" && m.role === "Melee")) return "DW";
+  if (m.cls === "Paladin" || m.cls === "Shaman") return "1H+Shield";
+  return "1H+OH";
+}
+function current(slot) {          // what the selected guild member already has in a slot
+  const m = S.member;
+  if (!m) return null;
+  const group = SETUP_GROUPS[S.setup][slot];
+  if ((slot === "Weapon" || slot === "Off-hand" || slot === "Necklace") && !m.items?.[slot]) return { empty: true };
+  if (m.miss?.includes(slot)) return { missing: true };
+  if (m.ench) {                                        // full gear lookup: anything not listed has no enchant
+    if (!m.ench[slot]) return { missing: true };
+  } else if (slot === "Necklace" || (slot === "Off-hand" && S.setup === "1H+OH")) {
+    return { unknown: true };                          // wowaudit doesn't check these
+  }
+  const text = m.ench?.[slot] || null;
+  return { text: text || "enchanted", key: text && group ? matchEnchant(text, group) : null };
+}
+
+/* ------------------------------------------------------------------ option lists */
+function slotOptions(slot) {
+  const spec = S.spec, group = SETUP_GROUPS[S.setup][slot];
+  if (!group) return [];
+  const all = Object.entries(S.cat.enchants).filter(([, e]) => e.g === group)
+    .map(([k, e]) => ({ k, e, s: score(k, spec, slot), ...enchantCost(k) })).filter(o => o.s > 0);
+  const known = all.filter(o => o.e.k).sort((a, b) => (a.c - b.c) || (b.s - a.s));
+  const keep = new Map(); let best = 0;
+  for (const o of known) if (o.s > best + 1e-9) { keep.set(o.k, o); best = o.s; }
+  for (const k of spec.bis[slot] || []) { const o = all.find(x => x.k === k); if (o) keep.set(k, o); }
+  const cur = current(slot);
+  if (cur?.key) { const o = all.find(x => x.k === cur.key); if (o) keep.set(o.k, o); }
+  const top = Math.max(0, ...[...keep.values()].map(o => o.s));
+  const must0 = new Set([...(spec.bis[slot] || []), cur?.key]);
+  let list = [...keep.values()].filter(o => must0.has(o.k) || o.s >= top * .2).sort((a, b) => a.s - b.s || a.c - b.c);
+  if (list.length > 7) {               // keep the guide picks, the owned one, and the best of the rest
+    const must = new Set([...(spec.bis[slot] || []), cur?.key]);
+    const extra = list.filter(o => !must.has(o.k)).slice(-(7 - list.filter(o => must.has(o.k)).length));
+    list = list.filter(o => must.has(o.k) || extra.includes(o));
+  }
+  return list;
+}
+function activeSlots() { return SLOT_ORDER.filter(s => SETUP_GROUPS[S.setup][s]); }
+function slotLocked(slot) {        // guild mode: slot already enchanted and we're not upgrading
+  const cur = current(slot);
+  return !!cur && (cur.empty || (!!cur.text && !S.upgrade));
+}
+
+/* ------------------------------------------------------------------ auto pickers */
+function autoEnchants(budgetG) {
+  let left = budgetG * 10000;
+  const state = {};
+  const opts = {};
+  for (const slot of activeSlots()) {
+    if (slotLocked(slot)) continue;
+    const cur = current(slot);
+    const base = cur?.key ? score(cur.key, S.spec, slot) : 0;
+    opts[slot] = slotOptions(slot).filter(o => o.e.k && !o.unknown && o.s > base && o.k !== cur?.key);
+    state[slot] = { s: base, c: 0, k: null };
+  }
+  for (;;) {
+    let pick = null;
+    for (const [slot, list] of Object.entries(opts)) for (const o of list) {
+      const ds = o.s - state[slot].s, dc = o.c - state[slot].c;
+      if (ds <= 0 || dc > left) continue;
+      const r = dc <= 0 ? Infinity : ds / dc;
+      if (!pick || r > pick.r || (r === pick.r && ds > pick.ds)) pick = { slot, o, r, ds, dc };
+    }
+    if (!pick) break;
+    left -= pick.dc;
+    state[pick.slot] = { s: pick.o.s, c: pick.o.c, k: pick.o.k };
+  }
+  S.ench = {};
+  for (const [slot, st] of Object.entries(state)) if (st.k) S.ench[slot] = st.k;
+}
+function bisEnchants() {
+  S.ench = {};
+  for (const slot of activeSlots()) {
+    if (slotLocked(slot)) continue;
+    const opts = slotOptions(slot).filter(o => o.e.k);
+    const want = (S.spec.bis[slot] || []).find(k => opts.some(o => o.k === k));
+    const pick = want || opts.at(-1)?.k;
+    if (pick && pick !== current(slot)?.key) S.ench[slot] = pick;
+  }
+}
+function autoConsumables(budgetG) {
+  let left = budgetG * 10000;
+  S.cons = {};
+  for (const c of S.spec.cons) {
+    S.cons[c.cat] = new Set();
+    const q = S.qty[c.cat] ?? c.q;
+    for (const id of c.ids) {
+      const p = price(id);
+      if (p == null) continue;
+      if (p * q <= left) { S.cons[c.cat].add(id); left -= p * q; break; }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ rendering */
+let tipEl;
+function tip(ev, html) {
+  if (!tipEl) { tipEl = el("div", { class: "tip", role: "tooltip" }); document.body.append(tipEl); }
+  if (!html) { tipEl.hidden = true; return; }
+  tipEl.innerHTML = html; tipEl.hidden = false;
+  const r = tipEl.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function matsTip(key) {
+  const e = S.cat.enchants[key];
+  const rows = e.m.map(([id, q]) => `<tr><td>${q}× ${esc(iname(id))}</td><td>${price(id) == null ? "no AH price" : money(price(id) * q)}</td></tr>`).join("");
+  return `<b>${esc(e.n)}</b> <span style="color:#6aa9ff">${esc(e.st)}</span><table>${rows}</table>` +
+    (e.k ? "" : `<div style="color:#e46a5e;margin-top:4px">Burger doesn't have this recipe yet.</div>`);
+}
+
+function renderEnchants() {
+  const box = $("#enchant-rows"); box.replaceChildren();
+  for (const slot of activeSlots()) {
+    const group = SETUP_GROUPS[S.setup][slot];
+    const cur = current(slot);
+    const opts = slotOptions(slot);
+    const label = el("div", { class: "slot" }, el("b", { text: SLOT_LABEL[slot] || slot }));
+    if (slot === "Weapon" || slot === "Off-hand") label.append(el("div", { class: "have", style: "color:var(--muted)", text: GROUP_LABEL[group] }));
+    if (cur?.empty) label.append(el("div", { class: "have", text: "nothing equipped" }));
+    else if (cur?.unknown) label.append(el("div", { class: "have", style: "color:var(--muted)", text: "not tracked — check in game" }));
+    else if (cur?.missing) label.append(el("div", { class: "have miss", text: "✗ no enchant" }));
+    else if (cur?.text) label.append(el("div", { class: "have ok", text: "✓ " + cur.text }));
+    const row = el("div", { class: "opts", role: "group", "aria-label": slot });
+    const locked = slotLocked(slot);
+    for (const o of opts) {
+      const owned = cur?.key === o.k;
+      const bisIdx = (S.spec.bis[slot] || []).indexOf(o.k);
+      const checked = S.ench[slot] === o.k;
+      const name = o.e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Cloak|Gloves|Boots|Shield|Necklace|Off-Hand) - /, "");
+      const b = el("button", {
+        class: "opt" + (o.e.k ? "" : " locked") + (owned ? " owned" : ""), role: "checkbox",
+        "aria-checked": checked ? "true" : "false", "aria-disabled": (!o.e.k || owned || (locked && !owned)) ? "true" : null,
+        onclick: () => {
+          if (!o.e.k || owned) return;
+          S.ench[slot] = checked ? null : o.k;
+          if (!S.ench[slot]) delete S.ench[slot];
+          renderAll();
+        },
+        onmousemove: ev => tip(ev, matsTip(o.k)), onmouseleave: ev => tip(ev, null),
+      },
+        el("span", { class: "on", text: name }),
+        el("span", { class: "st", text: o.e.st }),
+        el("span", { class: "pr" }, owned ? "you have this" : el("b", { text: (o.unknown ? "≥ " : "") + money(o.c) })),
+        bisIdx >= 0 || !o.e.k ? el("span", { class: "tag", title: bisIdx === 0 ? "Guide's top pick" : bisIdx > 0 ? "Guide alternative" : "Not offered" },
+          (bisIdx === 0 ? "★" : bisIdx > 0 ? "☆" : "") + (o.e.k ? "" : "🔒")) : null);
+      row.append(b);
+    }
+    if (!opts.length) row.append(el("div", { class: "none", text: "No useful enchant for this spec." }));
+    box.append(el("div", { class: "row" }, label, row));
+  }
+}
+
+function renderCons() {
+  const box = $("#cons-rows"); box.replaceChildren();
+  for (const c of S.spec.cons) {
+    const set = S.cons[c.cat] || (S.cons[c.cat] = new Set());
+    const q = S.qty[c.cat] ?? c.q;
+    const qty = el("input", { type: "number", min: "0", max: "40", value: q, "aria-label": c.cat + " quantity",
+      onchange: e => { S.qty[c.cat] = Math.max(0, Math.min(40, Number(e.target.value) || 0)); renderAll(); } });
+    const label = el("div", { class: "slot" }, el("b", { text: c.cat }), el("label", { class: "qty" }, "each ×", qty));
+    const row = el("div", { class: "opts", role: "group", "aria-label": c.cat });
+    c.ids.forEach((id, i) => {
+      const p = price(id), checked = set.has(id);
+      row.append(el("button", {
+        class: "opt", role: "checkbox", "aria-checked": checked ? "true" : "false",
+        onclick: () => { checked ? set.delete(id) : set.add(id); renderAll(); },
+      },
+        el("span", { class: "on", text: iname(id) }),
+        el("span", { class: "st", text: i === 0 ? "guide's first pick" : "alternative" }),
+        el("span", { class: "pr" }, p == null ? "no AH price" : el("b", { text: money(p) }), p == null ? "" : " each"),
+        i === 0 ? el("span", { class: "tag", text: "★" }) : null));
+    });
+    box.append(el("div", { class: "row" }, label, row));
+  }
+}
+
+function shopping() {
+  const mats = new Map();
+  for (const key of Object.values(S.ench)) for (const [id, q] of S.cat.enchants[key].m) mats.set(id, (mats.get(id) || 0) + q);
+  const cons = [];
+  for (const c of S.spec.cons) {
+    const q = S.qty[c.cat] ?? c.q;
+    for (const id of S.cons[c.cat] || []) if (q > 0) cons.push([id, q]);
+  }
+  return { mats: [...mats.entries()].sort((a, b) => (price(b[0]) ?? 0) * b[1] - (price(a[0]) ?? 0) * a[1]), cons };
+}
+function table(tbody, rows, empty) {
+  tbody.replaceChildren(el("tr", {}, el("th", { text: "Item" }), el("th", { class: "n", text: "Qty" }), el("th", { class: "n", text: "Each" }), el("th", { class: "n", text: "Total" })));
+  let sum = 0, unk = false;
+  for (const [id, q] of rows) {
+    const p = price(id);
+    if (p == null) unk = true; else sum += p * q;
+    tbody.append(el("tr", {}, el("td", { text: iname(id) }), el("td", { class: "n", text: q }),
+      el("td", { class: "n" + (p == null ? " unk" : ""), text: p == null ? "?" : money(p) }),
+      el("td", { class: "n" + (p == null ? " unk" : ""), text: p == null ? "?" : money(p * q) })));
+  }
+  if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: 4, class: "muted", text: empty })));
+  else tbody.append(el("tr", { class: "sum" }, el("td", { text: "Total" }), el("td"), el("td"), el("td", { class: "n", text: (unk ? "≥ " : "") + money(sum) })));
+  return { sum, unk };
+}
+function renderShopping() {
+  const { mats, cons } = shopping();
+  const a = table($("#mat-table"), mats, "No enchants picked.");
+  const b = table($("#cons-table"), cons, "No consumables picked.");
+  const n = Object.keys(S.ench).length;
+  $("#mat-note").textContent = n ? `(${n} enchant${n > 1 ? "s" : ""})` : "";
+  $("#totals").innerHTML = `Enchants <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b> · Consumables <b>${(b.unk ? "≥ " : "") + money(b.sum)}</b> · All <b>${money(a.sum + b.sum)}</b>`;
+  const names = [...new Set([...mats, ...cons].map(([id]) => iname(id)))];
+  $("#tsm-all").value = names.map(n => `${n}/exact`).join(";");
+
+  const SHORT = { Weapon: "MH", "Off-hand": "OH", Necklace: "neck", Cloak: "cloak", Chest: "chest", Bracer: "bracer", Gloves: "gloves", Boots: "boots" };
+  const picks = SLOT_ORDER.filter(s => S.ench[s]).map(s => `${S.cat.enchants[S.ench[s]].n.split(" - ").pop()} (${SHORT[s]})`);
+  let w = picks.length ? `Hi Burger! Could you do: ${picks.join(", ")}? I'll bring the mats.` : "";
+  if (w.length > 255) w = `Hi Burger! Could you do ${picks.length} enchants (${picks.map(p => p.replace(/ \(.*/, "")).join(", ")})? Mats ready.`.slice(0, 255);
+  $("#whisper").value = w;
+  renderMacros();
+}
+function renderMacros() {
+  const box = $("#pe-macros"); box.replaceChildren();
+  const keys = SLOT_ORDER.filter(s => S.ench[s]).map(s => S.ench[s]);
+  const name = $("#pe-name").value.trim().toLowerCase().replace(/["\\]/g, "");
+  if (!keys.length) { box.append(el("p", { class: "hint", text: "Pick some enchants first." })); return; }
+  if (!name) { box.append(el("p", { class: "warn", text: "Enter the customer's name (First Last)." })); return; }
+  const head = `/run local n="${name}" CreateCusWorkOrder(n) for _,k in ipairs({`;
+  const head2 = `/run local n="${name}" for _,k in ipairs({`;
+  const tail = `}) do AddRequestedEnchant(n,k) end`;
+  const macros = []; let cur = [];
+  const build = (list, first) => (first ? head : head2) + list.map(k => `"${k}"`).join(",") + tail;
+  for (const k of keys) {
+    if (build([...cur, k], !macros.length).length > 255 && cur.length) { macros.push(build(cur, !macros.length)); cur = []; }
+    cur.push(k);
+  }
+  if (cur.length) macros.push(build(cur, !macros.length));
+  macros.forEach((m, i) => {
+    const id = "pe-m" + i;
+    box.append(el("div", { class: "copyhead" }, el("h3", { text: macros.length > 1 ? `Paste ${i + 1} of ${macros.length}` : "Work order" }),
+      el("button", { class: "copy", "data-copy": id, text: "Copy" })),
+      el("textarea", { id, readonly: true, rows: 2 }, m));
+  });
+}
+function renderAll() {
+  renderEnchants(); renderCons(); renderShopping();
+  try { localStorage.setItem("rkp", JSON.stringify({ spec: S.spec?.id, setup: S.setup, ench: S.ench,
+    cons: Object.fromEntries(Object.entries(S.cons).map(([k, v]) => [k, [...v]])), qty: S.qty, member: S.member?.name })); } catch {}
+}
+
+/* ------------------------------------------------------------------ who: class/spec + guild */
+function renderClasses() {
+  const box = $("#classes"); box.replaceChildren();
+  for (const [name, c] of Object.entries(CLASSES)) {
+    box.append(el("button", { class: "cls", "aria-pressed": S.cls === name ? "true" : "false", onclick: () => chooseClass(name) },
+      el("span", { class: "dot", style: `background:${c.color}` }), name));
+  }
+}
+function renderSpecs() {
+  const list = S.cat.specs.filter(s => s.cls === S.cls);
+  $("#spec-row").hidden = !S.cls;
+  const box = $("#specs"); box.replaceChildren();
+  for (const s of list) box.append(el("button", { class: "spec", "aria-pressed": S.spec?.id === s.id ? "true" : "false", onclick: () => chooseSpec(s) },
+    s.spec, el("span", { class: "role", text: s.role })));
+}
+function chooseClass(name, keepSpec) {
+  S.cls = name;
+  renderClasses();
+  const list = S.cat.specs.filter(s => s.cls === name);
+  const spec = keepSpec && list.find(s => s.id === keepSpec) || (list.length === 1 ? list[0] : null);
+  renderSpecs();
+  if (spec) chooseSpec(spec); else { $("#planner").hidden = true; }
+}
+function chooseSpec(spec, restore) {
+  S.spec = spec;
+  S.setup = setupFromMember(S.member) || spec.weapon;
+  $("#weapon").value = S.setup;
+  S.qty = {};
+  renderSpecs();
+  $("#planner").hidden = false;
+  if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); }
+  if (S.member) $("#pe-name").value = S.member.name;
+  location.hash = S.member ? "c=" + memberSlug(S.member) + "&s=" + spec.id : "s=" + spec.id;
+  renderAll();
+}
+const memberSlug = m => m.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+function guessSpec(m) {
+  const list = S.cat.specs.filter(s => s.cls === m.cls);
+  if (list.length === 1) return list[0];
+  if (m.spec) {
+    const hit = list.filter(s => s.spec.toLowerCase().startsWith(m.spec.toLowerCase()));
+    if (hit.length === 1) return hit[0];
+    if (hit.length > 1) return hit.find(s => s.role === (m.role === "Heal" ? "Healer" : m.role)) || hit[0];
+  }
+  const role = { Heal: "Healer", Tank: "Tank", Melee: "Melee", Ranged: m.cls === "Hunter" ? "Ranged" : "Caster" }[m.role];
+  const pref = { Warrior: "warrior-fury", Rogue: "rogue-combat", Hunter: "hunter-beastmastery", Paladin: "paladin-ret" };
+  return list.find(s => s.role === role && (s.id === pref[m.cls] || role !== "Melee")) || list.find(s => s.role === role) || null;
+}
+function chooseMember(m) {
+  S.member = m;
+  $("#search").value = m.name;
+  $("#results").hidden = true;
+  const cls = m.cls;
+  const missing = SLOT_ORDER.filter(s => m.miss?.includes(s));
+  const card = $("#char-card");
+  card.hidden = false;
+  card.replaceChildren(
+    el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}`, text: (cls || "?")[0] }),
+    el("div", {}, el("div", { class: "nm", text: m.name }),
+      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls} · ` +
+        (missing.length ? `missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` : "every enchanting slot is enchanted") +
+        (m.level < 60 ? " · not level 60 yet" : "") })));
+  $("#upgrade-wrap").hidden = false;
+  S.cls = cls; renderClasses();
+  const spec = guessSpec(m);
+  renderSpecs();
+  if (spec) chooseSpec(spec); else $("#planner").hidden = true;
+}
+
+function setupSearch() {
+  const input = $("#search"), list = $("#results");
+  let idx = -1, hits = [];
+  const show = () => {
+    const q = input.value.trim().toLowerCase();
+    const fold = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    hits = q ? S.guild.members.filter(m => fold(m.name).includes(fold(q))).slice(0, 12) : [];
+    list.replaceChildren(...hits.map((m, i) => el("li", { role: "option", "aria-selected": i === idx ? "true" : "false",
+      onmousedown: e => { e.preventDefault(); chooseMember(m); } },
+      el("span", { style: `color:${CLASSES[m.cls]?.color || "inherit"}`, text: m.name }),
+      el("span", { class: "meta", text: `${m.level} ${m.spec ? m.spec + " " : ""}${m.cls}` }))));
+    list.hidden = !hits.length;
+  };
+  input.addEventListener("input", () => { idx = -1; show(); });
+  input.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { idx = Math.min(hits.length - 1, idx + 1); show(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { idx = Math.max(0, idx - 1); show(); e.preventDefault(); }
+    else if (e.key === "Enter" && hits.length) chooseMember(hits[Math.max(0, idx)]);
+    else if (e.key === "Escape") list.hidden = true;
+  });
+  input.addEventListener("blur", () => setTimeout(() => list.hidden = true, 100));
+}
+
+function setMode(mode) {
+  S.mode = mode;
+  $("#tab-guild").setAttribute("aria-selected", mode === "guild");
+  $("#tab-anon").setAttribute("aria-selected", mode === "anon");
+  $("#guild-pick").hidden = mode !== "guild";
+  $("#anon-pick").hidden = mode !== "anon";
+  S.member = null; S.cls = null; S.spec = null;
+  $("#char-card").hidden = true; $("#search").value = "";
+  $("#upgrade-wrap").hidden = true;
+  $("#planner").hidden = true; $("#spec-row").hidden = true;
+  renderClasses();
+  location.hash = mode === "anon" ? "anon" : "";
+}
+
+/* ------------------------------------------------------------------ boot */
+async function getJSON(url) { try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? r.json() : null; } catch { return null; } }
+async function boot() {
+  S.cat = await getJSON("data/catalog.json");
+  if (!S.cat) { document.body.prepend(el("p", { class: "warn", text: "Could not load data/catalog.json" })); return; }
+  const pd = S.cat.priceTime ? new Date(S.cat.priceTime * 1000) : null;
+  if (pd) $("#price-date").textContent = `(${pd.toLocaleDateString()})`;
+
+  S.guild = await getJSON("data/guild.json");
+  if (S.guild?.members?.length) {
+    $("#guild-name").textContent = S.guild.guild?.name || "Sonder";
+    const d = new Date(S.guild.updated);
+    $("#guild-status").textContent = `${S.guild.members.length} characters · enchants from wowaudit, updated ${d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    $("#guild-date").textContent = `(${d.toLocaleDateString()})`;
+    setupSearch();
+  } else {
+    $("#guild-status").textContent = "Guild data hasn't been synced yet — use Anonymous mode for now.";
+    $("#search").disabled = true;
+  }
+
+  $("#tab-guild").onclick = () => setMode("guild");
+  $("#tab-anon").onclick = () => setMode("anon");
+  $("#weapon").onchange = e => { S.setup = e.target.value; autoEnchants(+$("#ebudget").value); renderAll(); };
+  let t1, t2;
+  $("#ebudget").oninput = e => { $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); renderAll(); }, 60); };
+  $("#cbudget").oninput = e => { $("#cbudget-out").textContent = e.target.value + "g"; clearTimeout(t2); t2 = setTimeout(() => { autoConsumables(+e.target.value); renderAll(); }, 60); };
+  $("#btn-budget").onclick = () => {
+    for (const id of ["ebudget", "cbudget"]) { $("#" + id).value = 5; $(`#${id}-out`).textContent = "5g"; }
+    S.qty = {}; autoEnchants(5); autoConsumables(5); renderAll();
+  };
+  $("#btn-bis").onclick = () => { bisEnchants(); renderAll(); };
+  $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; renderAll(); };
+  $("#upgrade").onchange = e => { S.upgrade = e.target.checked; autoEnchants(+$("#ebudget").value); renderAll(); };
+  $("#pe-name").oninput = renderMacros;
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button.copy"); if (!b) return;
+    const ta = document.getElementById(b.dataset.copy); if (!ta) return;
+    const done = () => { b.textContent = "Copied"; b.classList.add("done"); setTimeout(() => { b.textContent = "Copy"; b.classList.remove("done"); }, 1200); };
+    (navigator.clipboard?.writeText(ta.value) || Promise.reject()).then(done, () => { ta.select(); document.execCommand("copy"); done(); });
+  });
+
+  // restore from link (#c=slug&s=spec, #s=spec or #anon)
+  const h = new URLSearchParams(location.hash.slice(1));
+  const m = h.get("c") && S.guild?.members?.find(x => memberSlug(x) === h.get("c"));
+  const spec = h.get("s") && S.cat.specs.find(s => s.id === h.get("s"));
+  if (m) { setMode("guild"); chooseMember(m); if (spec) chooseSpec(spec); }
+  else if (spec || h.has("anon") || !S.guild?.members?.length) { setMode("anon"); if (spec) { chooseClass(spec.cls, spec.id); } }
+  else setMode("guild");
+}
+boot();

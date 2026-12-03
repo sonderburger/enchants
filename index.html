@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raid Kit Planner · Burger Enchants</title>
+<meta name="description" content="Pick your WoW Forever class and spec, set a budget, and get an enchanting materials + consumables shopping list with a TSM search string.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">✦</div>
+    <div>
+      <h1>Raid Kit Planner</h1>
+      <p class="sub">Enchants &amp; consumables for WoW Forever · enchanting by <b>Burger Blink</b></p>
+    </div>
+  </div>
+  <nav class="modes" role="tablist">
+    <button role="tab" id="tab-guild" class="mode" aria-selected="true">Find my character</button>
+    <button role="tab" id="tab-anon" class="mode" aria-selected="false">Anonymous</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ======= who ======= -->
+  <section class="panel" id="who">
+    <div id="guild-pick">
+      <label class="lbl" for="search">Search &lt;<span id="guild-name">Sonder</span>&gt;</label>
+      <div class="searchwrap">
+        <input id="search" type="search" placeholder="Type your character name…" autocomplete="off" spellcheck="false">
+        <ul id="results" class="results" hidden></ul>
+      </div>
+      <p class="hint" id="guild-status">Loading guild data…</p>
+      <div id="char-card" class="char-card" hidden></div>
+    </div>
+    <div id="anon-pick" hidden>
+      <div class="lbl">Class</div>
+      <div id="classes" class="classes"></div>
+    </div>
+    <div id="spec-row" hidden>
+      <div class="lbl">Spec</div>
+      <div id="specs" class="specs"></div>
+    </div>
+  </section>
+
+  <div id="planner" hidden>
+    <!-- ======= controls ======= -->
+    <section class="panel controls">
+      <div class="ctl">
+        <label class="lbl" for="weapon">Weapons</label>
+        <select id="weapon">
+          <option value="2H">Two-hander</option>
+          <option value="DW">Dual wield</option>
+          <option value="1H+Shield">One-hand + shield</option>
+          <option value="1H+OH">One-hand + off-hand item</option>
+          <option value="1H">One-hand only</option>
+        </select>
+      </div>
+      <div class="ctl slider">
+        <label class="lbl" for="ebudget">Enchant budget <output id="ebudget-out">5g</output></label>
+        <input id="ebudget" type="range" min="5" max="150" step="1" value="5">
+      </div>
+      <div class="ctl slider">
+        <label class="lbl" for="cbudget">Consumable budget <output id="cbudget-out">5g</output></label>
+        <input id="cbudget" type="range" min="5" max="150" step="1" value="5">
+      </div>
+      <div class="ctl buttons">
+        <button id="btn-budget" class="primary">Budget Kit</button>
+        <button id="btn-bis" title="Every slot set to the guide's top pick that Burger can make">Guide BiS</button>
+        <button id="btn-clear" class="ghost">Clear</button>
+      </div>
+      <label class="check" id="upgrade-wrap" hidden><input type="checkbox" id="upgrade"> Also upgrade slots that already have an enchant</label>
+    </section>
+
+    <!-- ======= enchants ======= -->
+    <section class="panel">
+      <div class="sect-head">
+        <h2>Enchants</h2>
+        <span class="legend"><span class="star">★</span> guide pick · <span class="lock">🔒</span> Burger doesn't have this recipe · costs are materials on the AH</span>
+      </div>
+      <div id="enchant-rows" class="rows"></div>
+    </section>
+
+    <!-- ======= consumables ======= -->
+    <section class="panel">
+      <div class="sect-head">
+        <h2>Consumables <small>for one raid night</small></h2>
+        <span class="legend">Tick any you want · change how many with the number box</span>
+      </div>
+      <div id="cons-rows" class="rows"></div>
+    </section>
+
+    <!-- ======= shopping list ======= -->
+    <section class="panel" id="shopping">
+      <div class="sect-head">
+        <h2>Shopping list</h2>
+        <span class="totals" id="totals"></span>
+      </div>
+      <div class="lists">
+        <div>
+          <h3>Enchanting materials <span class="muted" id="mat-note"></span></h3>
+          <table class="tbl" id="mat-table"></table>
+        </div>
+        <div>
+          <h3>Consumables</h3>
+          <table class="tbl" id="cons-table"></table>
+        </div>
+      </div>
+      <div class="copyblock">
+        <div class="copyhead"><h3>TSM search</h3><button class="copy" data-copy="tsm-all">Copy</button></div>
+        <textarea id="tsm-all" readonly rows="3"></textarea>
+        <div class="copyhead"><h3>Whisper to Burger</h3><button class="copy" data-copy="whisper">Copy</button></div>
+        <textarea id="whisper" readonly rows="2"></textarea>
+      </div>
+      <details class="enchanter" id="enchanter">
+        <summary>Enchanter only</summary>
+        <p class="hint">Paste into chat in-game to open a ProEnchanters work order with these enchants already added.</p>
+        <label class="lbl" for="pe-name">Customer</label>
+        <input id="pe-name" type="text" placeholder="First Last" spellcheck="false">
+        <div id="pe-macros"></div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>Enchant picks and consumables from Method's WoW Forever class guides. Recipes from ProEnchanters, prices from TSM <span id="price-date"></span>.
+  Character enchants from wowaudit <span id="guild-date"></span>. Not affiliated with Blizzard.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
