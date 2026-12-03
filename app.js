@@ -412,7 +412,7 @@ const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: [
 // where each slot's line lands on the render (% of the 480x720 box), by race and gender
 const ANCHORS = {
   "Troll-MALE":    { Necklace: [50, 39.5], Chest: [50, 46], Bracer: [32, 52], Weapon: [26, 62.5], Legs: [50, 66], Cloak: [65, 34], Gloves: [71.5, 57], "Off-hand": [74, 62], Boots: [60, 79] },
-  "Troll-FEMALE":  { Necklace: [47, 37], Chest: [47.5, 42], Bracer: [35, 51.5], Weapon: [32, 55.5], Legs: [47, 64], Cloak: [61, 37], Gloves: [63, 51.5], "Off-hand": [60, 54.5], Boots: [44, 79] },
+  "Troll-FEMALE":  { Necklace: [47, 37], Chest: [47.5, 42], Bracer: [35, 51.5], Weapon: [32, 55.5], Legs: [47, 64], Cloak: [55, 37.5], Gloves: [63, 51.5], "Off-hand": [60, 54.5], Boots: [44, 79] },
   "Tauren-MALE":   { Head: [44.5, 39], Necklace: [45, 46], Chest: [46.5, 50], Bracer: [25.5, 56.5], Weapon: [21, 63.5], Legs: [47.5, 66], Cloak: [63, 42], Gloves: [72.5, 58], "Off-hand": [74, 65], Boots: [56, 78.5] },
   "Tauren-FEMALE": { Necklace: [45, 38.5], Chest: [47, 43.5], Bracer: [32, 51.5], Weapon: [28, 59.5], Legs: [46, 62], Cloak: [60, 39], Gloves: [66, 56], "Off-hand": [70, 58], Boots: [44, 77] },
   "Undead-MALE":   { Head: [43, 38.5], Necklace: [44.5, 44.5], Chest: [48.5, 48.5], Bracer: [36, 54], Weapon: [33, 59], Legs: [43, 66], Cloak: [55, 43], Gloves: [62, 59], "Off-hand": [54, 62.5], Boots: [40, 76.5] },
