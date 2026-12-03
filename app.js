@@ -703,7 +703,7 @@ function chooseMember(m) {
     el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}` }, el("img", { src: m.img?.avatar || classIcon(cls), alt: cls })),
     el("div", {},
       el("div", { class: "nm" }, m.name, el("a", { class: "armory", href: armoryUrl(m), target: "_blank", rel: "noopener", text: "Armory ↗" })),
-      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls}` + (m.level < 60 ? " · not level 60 yet" : "") }),
+      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls}` }),
       missing.length
         ? el("div", { class: "ds miss", text: `Missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` })
         : el("div", { class: "ds ok", text: "Every tracked slot is enchanted" })));
