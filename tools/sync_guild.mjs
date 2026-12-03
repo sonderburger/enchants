@@ -70,7 +70,7 @@ await pool(members, 6, async m => {
   if (before?.role) m.role = before.role;
   const eq = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/equipment`).catch(() => null);
   if (!eq?.equipped_items) {               // keep the last known data for this character
-    if (before) Object.assign(m, { items: before.items, ench: before.ench, checked: before.checked, miss: before.miss, temp: before.temp, inv: before.inv, img: before.img });
+    if (before) Object.assign(m, { items: before.items, ench: before.ench, checked: before.checked, miss: before.miss, inv: before.inv, img: before.img });
     return;
   }
   ok++;
@@ -87,12 +87,8 @@ await pool(members, 6, async m => {
     if (slot === "Weapon" || slot === "Off-hand") m.inv[slot] = it.inventory_type?.type;
     const texts = (it.enchantments || []).map(e => ({ t: (e.display_string || "").replace(/^Enchanted:\s*/i, "").trim(), type: e.enchantment_slot?.type }));
     const perm = texts.find(e => e.t && e.type !== "TEMPORARY" && !TEMP.test(e.t));
-    const temp = texts.find(e => e.t && (e.type === "TEMPORARY" || TEMP.test(e.t)));
-    if (perm) m.ench[slot] = perm.t;
-    else {
-      m.miss.push(slot);
-      if (temp) (m.temp ||= {})[slot] = temp.t.replace(/\s*\(.*$/, "");
-    }
+    if (perm) m.ench[slot] = perm.t;      // real enchants, armor kits, spikes and spurs count
+    else m.miss.push(slot);               // oils, stones, poisons and shaman buffs don't
   }
 });
 

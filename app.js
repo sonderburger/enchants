@@ -153,7 +153,7 @@ function current(slot) {          // what the selected guild member already has 
   if ((slot === "Weapon" || slot === "Off-hand" || slot === "Necklace") && !m.items?.[slot]) return { empty: true };
   if (m.checked) {                                     // full per-slot lookup from wowaudit
     if (!m.checked.includes(slot)) return { unknown: true };
-    if (!m.ench?.[slot]) return { missing: true, temp: m.temp?.[slot] };
+    if (!m.ench?.[slot]) return { missing: true };
   } else {
     if (m.miss?.includes(slot)) return { missing: true };
     if (slot === "Necklace" || (slot === "Off-hand" && S.setup === "1H+OH")) return { unknown: true };
@@ -271,10 +271,7 @@ function renderEnchants() {
     if (slot === "Weapon" || slot === "Off-hand") label.append(el("div", { class: "have", style: "color:var(--muted)", text: GROUP_LABEL[group] }));
     if (cur?.empty) label.append(el("div", { class: "have", text: "nothing equipped" }));
     else if (cur?.unknown) label.append(el("div", { class: "have", style: "color:var(--muted)", text: "not tracked - check in game" }));
-    else if (cur?.missing) {
-      label.append(el("div", { class: "have miss", text: "✗ no enchant" }));
-      if (cur.temp) label.append(el("div", { class: "have temp", text: `only ${cur.temp} (temporary)` }));
-    }
+    else if (cur?.missing) label.append(el("div", { class: "have miss", text: "✗ no enchant" }));
     else if (cur?.text) label.append(el("div", { class: "have ok", text: "✓ " + cur.text }));
     const row = el("div", { class: "opts", role: "group", "aria-label": slot });
     const locked = slotLocked(slot);
