@@ -562,7 +562,21 @@ async function boot() {
   S.cat = await getJSON("data/catalog.json");
   if (!S.cat) { document.body.prepend(el("p", { class: "warn", text: "Could not load data/catalog.json" })); return; }
   const pd = S.cat.priceTime ? new Date(S.cat.priceTime * 1000) : null;
-  if (pd) $("#price-date").textContent = `(${pd.toLocaleDateString()})`;
+  if (pd) {
+    $("#price-date").textContent = `(${pd.toLocaleDateString()})`;
+    const tickPrices = () => {
+      const h = (Date.now() - pd) / 3.6e6;
+      const cls = h < 24 ? "fresh" : h < 72 ? "aging" : "stale";
+      for (const id of ["#price-age", "#price-age2"]) {
+        const e = $(id);
+        e.className = "age " + cls;
+        e.textContent = `AH prices from TSM, ${ago(pd)}`;
+        e.title = `TSM auction data for ${S.cat.priceRealm || "your server"}, downloaded ${pd.toLocaleString()}. ` +
+          (cls === "fresh" ? "Less than a day old." : cls === "aging" ? "1-3 days old, double-check on the AH." : "Over 3 days old, prices may be off.");
+      }
+    };
+    tickPrices(); setInterval(tickPrices, 60000);
+  }
 
   S.guild = await getJSON("data/guild.json");
   if (S.guild?.members?.length) {
