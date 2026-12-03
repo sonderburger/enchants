@@ -724,7 +724,7 @@ function chooseMember(m) {
   $("#search").value = m.name;
   $("#results").hidden = true;
   const cls = m.cls;
-  const missing = SLOT_ORDER.filter(s => m.miss?.includes(s));
+  const missing = SLOT_ORDER.filter(s => m.miss?.includes(s) && (s !== "Ranged" || guessSpec(m)?.ranged));   // scopes only matter for ranged hunters
   const card = $("#char-card");
   card.hidden = false;
   card.replaceChildren(
