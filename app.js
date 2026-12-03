@@ -683,13 +683,17 @@ function guessSpec(m) {
   const list = S.cat.specs.filter(s => s.cls === m.cls);
   if (list.length === 1) return list[0];
   if (m.spec) {
-    const hit = list.filter(s => s.spec.toLowerCase().startsWith(m.spec.toLowerCase()));
+    const w = m.spec.toLowerCase().split(/[\s(]/)[0];          // "Feral Combat" -> feral, "Beast Mastery" -> beast
+    const hit = list.filter(s => s.spec.toLowerCase().split(/[\s(]/)[0] === w);
     if (hit.length === 1) return hit[0];
     if (hit.length > 1) return hit.find(s => s.role === (m.role === "Heal" ? "Healer" : m.role)) || hit[0];
   }
   const role = { Heal: "Healer", Tank: "Tank", Melee: "Melee", Ranged: m.cls === "Hunter" ? "Ranged" : "Caster" }[m.role];
   const pref = { Warrior: "warrior-fury", Rogue: "rogue-combat", Hunter: "hunter-beastmastery", Paladin: "paladin-ret" };
-  return list.find(s => s.role === role && (s.id === pref[m.cls] || role !== "Melee")) || list.find(s => s.role === role) || null;
+  // no spec from the armory: fall back to the class's most common raid spec so the page always loads
+  const dflt = { ...pref, Priest: "priest-holy", Shaman: "shaman-resto", Druid: "druid-resto" };
+  return list.find(s => s.role === role && (s.id === pref[m.cls] || role !== "Melee")) || list.find(s => s.role === role)
+    || list.find(s => s.id === dflt[m.cls]) || list[0] || null;
 }
 function chooseMember(m) {
   S.member = m;
@@ -725,15 +729,21 @@ function renderRoster(open, current) {
     const n = by[name]?.length || 0;
     box.append(el("button", { class: "cicon", title: `${name} (${n})`, "aria-pressed": open === name ? "true" : "false", disabled: !n,
       style: n ? null : "opacity:.35;cursor:default",
-      onclick: () => { const same = S.rosterOpen === name; renderRoster(same ? null : name, S.member); } },
+      onclick: () => { const same = S.rosterOpen === name; S.rosterAll = false; renderRoster(same ? null : name, S.member); } },
       el("img", { src: classIcon(name), alt: name }), el("span", { class: "n", text: n })));
   }
   S.rosterOpen = open || null;
   list.hidden = !open;
   if (!open) return;
   const people = (by[open] || []).slice().sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
-  list.replaceChildren(...people.map(m => el("button", { "aria-current": current === m ? "true" : "false", onclick: () => chooseMember(m) },
-    el("span", { style: `color:${CLASSES[m.cls].color}`, text: m.name }), el("span", { class: "meta", text: `${m.level}${m.spec ? " " + m.spec : ""}` }))));
+  // level 50+ up front, everyone else behind a "show more" button
+  const main = people.filter(m => m.level >= 50 || m === current), rest = people.filter(m => !main.includes(m));
+  const shown = S.rosterAll ? people : main;
+  const btn = m => el("button", { "aria-current": current === m ? "true" : "false", onclick: () => chooseMember(m) },
+    el("span", { style: `color:${CLASSES[m.cls].color}`, text: m.name }), el("span", { class: "meta", text: `${m.level}${m.spec ? " " + m.spec : ""}` }));
+  list.replaceChildren(...shown.map(btn),
+    rest.length ? el("button", { class: "more", onclick: () => { S.rosterAll = !S.rosterAll; renderRoster(open, current); } },
+      S.rosterAll ? "Show fewer" : `Show ${rest.length} more...`) : null);
 }
 function setupSearch() {
   const input = $("#search"), list = $("#results");

@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 const env = process.env;
 const REGION = (env.REGION || "us").toLowerCase();
 const GUILD = (env.GUILD_SLUG || "sonder").toLowerCase();
-const MIN_LEVEL = Number(env.MIN_LEVEL || 20);
+const MIN_LEVEL = Number(env.MIN_LEVEL || 1);
 const NS = `profile-forever-${REGION}`;
 const API = `https://${REGION}.api.blizzard.com`;
 const FILE = new URL("../data/guild.json", import.meta.url);
@@ -132,7 +132,16 @@ await pool(members, 6, async m => {
   const prof = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}`).catch(() => null);
   if (prof?.race?.name) m.race = prof.race.name;
   if (prof?.gender?.type) m.gender = prof.gender.type;
-  if (!m.spec && prof?.active_spec?.name) m.spec = prof.active_spec.name;
+  if (prof?.active_spec?.name) m.spec = prof.active_spec.name;
+  else {                                   // classic-style talents: the tree with the most points
+    const sp = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/specializations`).catch(() => null);
+    const groups = sp?.specialization_groups || [];
+    const g = groups.find(x => x.is_active) || groups[0];
+    const trees = (g?.specializations || sp?.specializations || [])
+      .map(t => ({ name: t.specialization_name || t.specialization?.name || t.name, pts: t.spent_points ?? 0 }))
+      .filter(t => t.name && t.pts > 0).sort((a, b) => b.pts - a.pts);
+    if (trees.length) m.spec = trees[0].name;
+  }
   const media = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/character-media`).catch(() => null);
   const asset = k => media?.assets?.find(a => a.key === k)?.value;
   if (asset("avatar") || asset("main-raw") || asset("main")) m.img = { avatar: asset("avatar"), full: asset("main-raw") || asset("main") };
