@@ -421,7 +421,7 @@ function renderVats() {
   const live = slots.filter(s => states[s].cls !== "na");
   const have = live.filter(s => current(s)?.text).length;
   const queued = live.filter(s => S.ench[s]).length;
-  const col = side => el("div", { class: "vats-col " + side }, ...VATS[side].map(slot => {
+  const col = side => el("div", { class: "vats-col " + side }, ...VATS[side].filter(slot => states[slot].cls !== "na").map(slot => {   // e.g. no off-hand box for two-handers
     const st = states[slot];
     const opts = vatsOptions(slot);
     const bis = S.spec.bis[slot] || [];
