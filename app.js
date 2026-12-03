@@ -226,7 +226,8 @@ function slotOptions(slot, trim) {
   const spec = S.spec, group = SETUP_GROUPS[S.setup][slot];
   if (!group) return [];
   const all = Object.entries(S.cat.enchants).filter(([, e]) => inGroup(e, group))
-    .map(([k, e]) => ({ k, e, s: score(k, spec, slot), ...enchantCost(k) })).filter(o => o.s > 0);
+    .map(([k, e]) => ({ k, e, s: score(k, spec, slot), ...enchantCost(k) })).filter(o => o.s > 0)
+    .filter(o => !(slot === "Chest" && /Armor Kit/.test(o.e.n) && !(spec.bis.Chest || []).includes(o.k) && o.k !== current(slot)?.key));
   const known = all.filter(o => o.e.k).sort((a, b) => (a.c - b.c) || (b.s - a.s));
   const keep = new Map(); let best = 0;
   for (const o of known) if (o.s > best + 1e-9) { keep.set(o.k, o); best = o.s; }
@@ -376,11 +377,14 @@ function renderEnchants() {
 const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: ["Cloak", "Gloves", "Off-hand", "Boots"] };
 // where each slot's line lands on the render (% of the 480x720 box), by race and gender
 const ANCHORS = {
-  "Troll-MALE":    { Necklace: [49, 36], Chest: [51, 43], Bracer: [33, 51], Weapon: [25, 61], Legs: [51, 66], Cloak: [65, 34], Gloves: [71, 50], "Off-hand": [79, 52], Boots: [60, 79] },
-  "Tauren-MALE":   { Necklace: [46, 47], Chest: [45.6, 49], Bracer: [26, 57.5], Weapon: [24, 64], Legs: [48, 66], Cloak: [63, 42], Gloves: [70, 57.5], "Off-hand": [73, 64], Boots: [57, 77] },
-  "Undead-FEMALE": { Necklace: [47.7, 43], Chest: [47, 48.5], Bracer: [37.7, 54.7], Weapon: [31.5, 59], Legs: [48, 66], Cloak: [56.5, 42], Gloves: [61.7, 54.7], "Off-hand": [64, 59], Boots: [50, 80] },
+  "Troll-MALE":    { Necklace: [50, 39.5], Chest: [50, 46], Bracer: [32, 52], Weapon: [26, 62.5], Legs: [50, 66], Cloak: [65, 34], Gloves: [71.5, 57], "Off-hand": [74, 62], Boots: [60, 79] },
+  "Troll-FEMALE":  { Necklace: [47, 37], Chest: [47.5, 42], Bracer: [35, 51.5], Weapon: [32, 55.5], Legs: [47, 64], Cloak: [61, 37], Gloves: [63, 51.5], "Off-hand": [60, 54.5], Boots: [44, 79] },
+  "Tauren-MALE":   { Necklace: [45, 44], Chest: [46, 47.5], Bracer: [25.5, 56.5], Weapon: [23, 63.5], Legs: [47.5, 66], Cloak: [63, 42], Gloves: [71, 60], "Off-hand": [74, 65], Boots: [56, 78.5] },
+  "Tauren-FEMALE": { Necklace: [45, 38.5], Chest: [47, 43.5], Bracer: [32, 51.5], Weapon: [28, 59.5], Legs: [46, 62], Cloak: [60, 39], Gloves: [66, 56], "Off-hand": [70, 58], Boots: [44, 77] },
+  "Undead-MALE":   { Necklace: [41.5, 43.5], Chest: [47, 48], Bracer: [36, 54], Weapon: [34, 58.5], Legs: [43, 64.5], Cloak: [55, 43], Gloves: [62, 59], "Off-hand": [54, 62.5], Boots: [40, 76.5] },
+  "Undead-FEMALE": { Necklace: [47.7, 44.5], Chest: [47, 48.5], Bracer: [37.7, 54.7], Weapon: [34, 61.5], Legs: [46.5, 67.5], Cloak: [56.5, 42], Gloves: [61, 57], "Off-hand": [63.5, 62.5], Boots: [44, 79] },
   "Orc-MALE":      { Necklace: [41, 44.6], Chest: [45, 51], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [46, 67], Cloak: [66, 40], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [55.6, 78.6] },
-  "Undead-MALE":   { Necklace: [40, 42], Chest: [42.5, 48], Bracer: [34, 55], Weapon: [32, 59], Legs: [42.5, 66], Cloak: [54, 44], Gloves: [57, 55], "Off-hand": [61, 59], Boots: [47, 80] },
+  "Orc-FEMALE":    { Necklace: [49, 38.5], Chest: [48, 44], Bracer: [37, 51], Weapon: [33, 57], Legs: [44, 61], Cloak: [59, 40], Gloves: [62, 50], "Off-hand": [63.5, 56], Boots: [42, 78.5] },
   default:         { Necklace: [44, 41.5], Chest: [46, 48], Bracer: [32, 54.6], Weapon: [27, 60.6], Legs: [47, 66], Cloak: [61, 40], Gloves: [66, 54.6], "Off-hand": [71, 58.6], Boots: [54, 79] },
   outline:         { Necklace: [50, 21], Chest: [45, 30], Bracer: [29, 45], Weapon: [26, 53], Legs: [44, 72], Cloak: [66, 25], Gloves: [72, 49], "Off-hand": [74, 54], Boots: [56, 95] },
 };
@@ -403,7 +407,9 @@ function vatsState(slot) {
 function vatsOptions(slot) {
   if (!SETUP_GROUPS[S.setup][slot] || current(slot)?.empty) return [];
   const cur = current(slot);
-  const ranked = slotOptions(slot).filter(o => o.e.k || o.k === cur?.key).sort((a, b) => b.s - a.s || a.c - b.c);
+  const lim = S.preset === "bis" ? Infinity : +$("#ebudget").value * 10000;      // only what fits the budget
+  const ranked = slotOptions(slot).filter(o => o.k === cur?.key || o.k === S.ench[slot] || (o.e.k && o.c <= lim))
+    .sort((a, b) => b.s - a.s || a.c - b.c);
   ranked.forEach((o, i) => { o.rank = i + 1; o.owned = o.k === cur?.key; });
   const keep = ranked.slice(0, 3);
   const sel = S.ench[slot] && ranked.find(o => o.k === S.ench[slot]);
@@ -447,6 +453,7 @@ function renderVats() {
     el("img", { class: img ? "render" : "outline", src: img || "figure.svg", alt: m ? m.name : "",
       onerror: e => { e.target.src = "figure.svg"; e.target.className = "outline"; e.target.parentNode.dataset.anchors = JSON.stringify(ANCHORS.outline); requestAnimationFrame(drawVatsLines); } }),
     (() => { const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"); v.setAttribute("class", "vats-lines"); return v; })());
+  if (img) checkBlankRender(img, fig);
   box.replaceChildren(
     el("div", { class: "vats-head" },
       el("span", { text: m ? `Target: ${m.name}` : "Target" }),
@@ -454,6 +461,22 @@ function renderVats() {
     el("div", { class: "vats-body" }, col("left"), fig, col("right")));
   requestAnimationFrame(drawVatsLines);
   window.tickPrices?.();
+}
+// Blizzard sometimes serves an empty (fully transparent) render; fall back to the outline figure
+function checkBlankRender(src, fig) {
+  const p = new Image();
+  p.crossOrigin = "anonymous";
+  p.onload = () => {
+    let blank = p.naturalWidth < 50;
+    if (!blank) try {
+      const c = document.createElement("canvas"); c.width = 60; c.height = 90;
+      const x = c.getContext("2d"); x.drawImage(p, 0, 0, 60, 90);
+      const d = x.getImageData(0, 0, 60, 90).data; blank = true;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 20) { blank = false; break; }
+    } catch { return; }
+    if (blank && fig.isConnected) fig.querySelector("img")?.dispatchEvent(new Event("error"));
+  };
+  p.src = src;
 }
 function drawVatsLines() {
   const box = $("#vats"), svg = box.querySelector(".vats-lines"), fig = box.querySelector(".vats-fig");
