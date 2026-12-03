@@ -424,7 +424,7 @@ const ANCHORS = {
   "Tauren-FEMALE": { Necklace: [45, 38.5], Chest: [47, 43.5], Bracer: [32, 51.5], Weapon: [28, 59.5], Legs: [46, 62], Cloak: [60, 39], Gloves: [66, 56], "Off-hand": [70, 58], Boots: [44, 77] },
   "Undead-MALE":   { Head: [43, 38.5], Necklace: [44.5, 44.5], Chest: [48.5, 48.5], Bracer: [36, 54], Weapon: [33, 59], Legs: [43, 66], Cloak: [55, 43], Gloves: [62, 59], "Off-hand": [54, 62.5], Boots: [40, 76.5] },
   "Undead-FEMALE": { Necklace: [47.7, 44.5], Chest: [47, 48.5], Bracer: [37.7, 54.7], Weapon: [35, 61], Legs: [46.5, 67.5], Cloak: [56.5, 42], Gloves: [61, 57], "Off-hand": [63.5, 62.5], Boots: [44, 79] },
-  "Orc-MALE":      { Head: [42.5, 38], Necklace: [45, 43], Chest: [46.5, 47], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [46, 67], Cloak: [58, 43], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [63, 78] },
+  "Orc-MALE":      { Head: [42.5, 38], Necklace: [45, 43], Chest: [46.5, 47], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [40, 64], Cloak: [58, 43], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [63, 78] },
   "Orc-FEMALE":    { Head: [49, 35], Necklace: [49, 40], Chest: [48.5, 45.5], Bracer: [37, 52.5], Weapon: [34.5, 58.5], Legs: [44, 61.5], Cloak: [59, 40], Gloves: [62, 54], "Off-hand": [63.5, 58], Boots: [42, 78.5] },
   "Windshaper Skyborne-FEMALE": { Head: [50, 37], Necklace: [50, 40.5], Chest: [50, 45], Bracer: [42.5, 53], Weapon: [39, 60], Legs: [46.5, 63], Cloak: [57, 42.5], Gloves: [58, 57], "Off-hand": [60, 60], Boots: [52.5, 78.5] },
   // weapon-setup tweaks on top of the race one (what's held in the off hand changes where it sits)
