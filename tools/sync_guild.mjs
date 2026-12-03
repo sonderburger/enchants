@@ -11,7 +11,7 @@ const API = `https://${REGION}.api.blizzard.com`;
 const FILE = new URL("../data/guild.json", import.meta.url);
 
 const CLASS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest", 7: "Shaman", 8: "Mage", 9: "Warlock", 11: "Druid" };
-const SLOT = { NECK: "Necklace", BACK: "Cloak", CHEST: "Chest", WRIST: "Bracer", HANDS: "Gloves", FEET: "Boots", MAIN_HAND: "Weapon", OFF_HAND: "Off-hand" };
+const SLOT = { NECK: "Necklace", BACK: "Cloak", CHEST: "Chest", WRIST: "Bracer", HANDS: "Gloves", FEET: "Boots", LEGS: "Legs", MAIN_HAND: "Weapon", OFF_HAND: "Off-hand" };
 const TEMP = /poison|spellstone|firestone|flametongue|frostbrand|windfury|rockbiter|sharpening|weightstone|wizard oil|mana oil|frost oil|shadow oil/i;
 
 if (!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET) {

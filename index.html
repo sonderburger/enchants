@@ -19,10 +19,6 @@
       <p class="sub">Enchants &amp; consumables for WoW Forever · enchanting by <b>Burger Blink</b></p>
     </div>
   </div>
-  <nav class="modes" role="tablist">
-    <button role="tab" id="tab-guild" class="mode" aria-selected="true">Find my character</button>
-    <button role="tab" id="tab-anon" class="mode" aria-selected="false">Anonymous</button>
-  </nav>
 </header>
 
 <main>
@@ -39,10 +35,6 @@
       <div id="roster-classes" class="iconrow"></div>
       <div id="roster-list" class="roster" hidden></div>
       <div id="char-card" class="char-card" hidden></div>
-    </div>
-    <div id="anon-pick" hidden>
-      <div class="lbl">Class</div>
-      <div id="classes" class="classes"></div>
     </div>
     <div id="spec-row" hidden>
       <div class="lbl">Spec</div>
@@ -80,11 +72,13 @@
       <label class="check" id="upgrade-wrap" hidden><input type="checkbox" id="upgrade"> Also upgrade slots that already have an enchant</label>
     </section>
 
+    <section class="vats" id="vats" aria-label="Enchant overview"></section>
+
     <!-- ======= enchants ======= -->
     <section class="panel">
       <div class="sect-head">
         <h2>Enchants <span class="age" id="price-age2"></span></h2>
-        <span class="legend"><span class="star">★</span> guide pick · <span class="lock">🔒</span> Burger doesn't have this recipe · costs are materials on the AH</span>
+        <span class="legend"><span class="star">★</span> guide pick · <b>AH</b> armor kit or spike you buy and apply yourself · top 3 per slot</span>
       </div>
       <div id="enchant-rows" class="rows"></div>
     </section>
