@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Raid Kit Planner · Burger Enchants</title>
+<title>Sonder · Build Your Burger</title>
 <meta name="description" content="Pick your WoW Forever class and spec, set a budget, and get an enchanting materials + consumables shopping list with a TSM search string.">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
@@ -15,9 +15,13 @@
   <div class="brand">
     <img class="logo" src="logo.png" alt="" width="48" height="48">
     <div>
-      <h1>Raid Kit Planner</h1>
-      <p class="sub">Enchants &amp; consumables for WoW Forever · enchanting by <b>Burger Blink</b></p>
+      <div class="eyebrow">Sonder</div>
+      <h1>Build Your Burger</h1>
     </div>
+  </div>
+  <div class="status">
+    <span class="age" id="armory-age">Armory loading…</span>
+    <span class="age" id="price-age">Prices loading…</span>
   </div>
 </header>
 
@@ -30,7 +34,6 @@
         <input id="search" type="search" placeholder="Type your character name…" autocomplete="off" spellcheck="false">
         <ul id="results" class="results" hidden></ul>
       </div>
-      <p class="hint" id="guild-status">Loading guild data…</p>
       <div class="lbl" style="margin-top:14px">Or browse by class</div>
       <div id="roster-classes" class="iconrow"></div>
       <div id="roster-list" class="roster" hidden></div>
@@ -86,7 +89,7 @@
     <!-- ======= shopping list ======= -->
     <section class="panel" id="shopping">
       <div class="sect-head">
-        <h2>Shopping list <span class="age" id="price-age"></span></h2>
+        <h2>Shopping list</h2>
         <span class="totals" id="totals"></span>
       </div>
       <div class="lists">
@@ -111,10 +114,6 @@
   </div>
 </main>
 
-<footer>
-  <p>Enchant picks and consumables from <a href="https://www.method.gg/wow-forever/class-guides" target="_blank" rel="noopener">Method's WoW Forever class guides</a>; item info from <a href="https://www.wowhead.com/forever" target="_blank" rel="noopener">Wowhead</a>. Recipes from ProEnchanters, prices from TSM <span id="price-date"></span>.
-  Character enchants from wowaudit <span id="guild-date"></span>. Not affiliated with Blizzard.</p>
-</footer>
 <script src="app.js"></script>
 </body>
 </html>

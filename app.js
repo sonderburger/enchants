@@ -408,7 +408,6 @@ function renderVats() {
   box.replaceChildren(
     el("div", { class: "vats-head" },
       el("span", { text: m ? `Target: ${m.name}` : "Target" }),
-      el("span", { class: "age", id: "price-age2" }),
       el("span", { text: `${have}/${live.length} enchanted · ${queued} queued` })),
     el("div", { class: "vats-body" }, col("left"), fig, col("right")));
   requestAnimationFrame(drawVatsLines);
@@ -662,15 +661,14 @@ async function boot() {
   }
   const pd = live?.updated ? new Date(live.updated) : S.cat.priceTime ? new Date(S.cat.priceTime * 1000) : null;
   if (pd) {
-    $("#price-date").textContent = `(${pd.toLocaleDateString()})`;
     const tickPrices = window.tickPrices = () => {
       const h = (Date.now() - pd) / 3.6e6;
       const cls = h < 24 ? "fresh" : h < 72 ? "aging" : "stale";
-      for (const id of ["#price-age", "#price-age2"]) {
+      for (const id of ["#price-age"]) {
         const e = $(id);
         if (!e) continue;
         e.className = "age " + cls;
-        e.textContent = `AH prices from ${priceSrc}, ${ago(pd)}`;
+        e.textContent = `Prices (${priceSrc}) ${ago(pd)}`;
         e.title = `${priceSrc === "TSM" ? `TSM auction data for ${S.cat.priceRealm || "your server"}` : live.source}, updated ${pd.toLocaleString()}. ` +
           (cls === "fresh" ? "Less than a day old." : cls === "aging" ? "1-3 days old, double-check on the AH." : "Over 3 days old, prices may be off.");
       }
@@ -683,14 +681,18 @@ async function boot() {
     $("#guild-name").textContent = S.guild.guild?.name || "Sonder";
     const d = new Date(S.guild.updated);
     const src = S.guild.source?.startsWith("wowaudit") ? "wowaudit" : "the armory";
-    const tick = () => { $("#guild-status").innerHTML = `${S.guild.members.length} characters · gear from ${src} · data refreshed <b class="ago">${ago(S.guild.updated)}</b>`;
-      $("#guild-status").title = d.toLocaleString(); };
+    $("#search").placeholder = `Search ${S.guild.members.length} characters…`;
+    const tick = () => {
+      const h = (Date.now() - d) / 3.6e6, e = $("#armory-age");
+      e.className = "age " + (h < 3 ? "fresh" : h < 24 ? "aging" : "stale");
+      e.textContent = `Armory ${ago(S.guild.updated)}`;
+      e.title = `Gear from ${src}, refreshed ${d.toLocaleString()}`;
+    };
     tick(); setInterval(tick, 30000);
     renderRoster();
-    $("#guild-date").textContent = `(${d.toLocaleDateString()})`;
     setupSearch();
   } else {
-    $("#guild-status").textContent = "Guild data hasn't loaded yet. Try again in a minute.";
+    $("#armory-age").textContent = "Armory data not loaded";
     $("#search").disabled = true;
   }
 
