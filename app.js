@@ -16,21 +16,24 @@ const SETUP_GROUPS = {
   "1H+OH": { Weapon: "1H", "Off-hand": "Held", ...ARMOR },
   "1H": { Weapon: "1H", ...ARMOR },
 };
-const CLASS_SETUPS = {                // weapon setups each class can actually use
-  Warrior: ["2H", "DW", "1H+Shield"], Paladin: ["2H", "1H+Shield", "1H+OH"], Hunter: ["2H", "DW"],
-  Rogue: ["DW"], Priest: ["2H", "1H+OH"], Shaman: ["2H", "1H+Shield", "1H+OH"],
-  Mage: ["2H", "1H+OH"], Warlock: ["2H", "1H+OH"], Druid: ["2H", "1H+OH"],
-};
-function fitSetup(setup, cls) {
-  const ok = CLASS_SETUPS[cls] || Object.keys(SETUP_GROUPS);
+// weapon setups a spec actually uses (from its BiS list), plus whatever the character has equipped right now
+function allowedSetups(spec) {
+  const list = [...(spec.weapons || [spec.weapon])];
+  const worn = setupFromMember(S.member);
+  if (worn && !list.includes(worn)) list.push(worn);
+  return list;
+}
+function fitSetup(setup, spec) {
+  const ok = allowedSetups(spec);
   if (ok.includes(setup)) return setup;
   if (setup === "1H" && ok.includes("1H+OH")) return "1H+OH";
   if (setup === "1H" && ok.includes("1H+Shield")) return "1H+Shield";
   return ok[0];
 }
-function fillSetupSelect(cls) {
-  const ok = CLASS_SETUPS[cls] || Object.keys(SETUP_GROUPS);
+function fillSetupSelect(spec) {
+  const ok = allowedSetups(spec);
   for (const o of $("#weapon").options) { o.hidden = o.disabled = !ok.includes(o.value); }
+  $("#weapon").disabled = ok.length < 2;
 }
 const SLOT_LABEL = { Weapon: "Main hand", "Off-hand": "Off hand" };
 const GROUP_LABEL = { "2H": "Two-hander", "1H": "One-hand weapon", Shield: "Shield", Held: "Held off-hand" };
@@ -546,8 +549,8 @@ function chooseClass(name, keepSpec) {
 }
 function chooseSpec(spec, restore) {
   S.spec = spec;
-  S.setup = fitSetup(setupFromMember(S.member) || spec.weapon, spec.cls);
-  fillSetupSelect(spec.cls);
+  S.setup = fitSetup(setupFromMember(S.member) || spec.weapon, spec);
+  fillSetupSelect(spec);
   $("#weapon").value = S.setup;
   S.qty = {};
   renderSpecs();
