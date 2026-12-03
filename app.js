@@ -585,7 +585,7 @@ function renderShopping() {
   renderMacros();
 }
 function renderMacros() {
-  const box = $("#pe-macros"); box.replaceChildren();
+  const box = $("#pe-macros"); box.replaceChildren(); $("#pe-title").hidden = false;
   const keys = SLOT_ORDER.filter(s => S.ench[s] && !S.cat.enchants[S.ench[s]].x).map(s => S.ench[s]);
   const name = (S.member?.name || "").trim().toLowerCase().replace(/["\\]/g, "");
   if (!keys.length) { box.append(el("p", { class: "hint", text: "Pick some enchants from Burger first (armor kits, spikes and arcanums you handle yourself)." })); return; }
@@ -602,7 +602,9 @@ function renderMacros() {
   if (cur.length) macros.push(build(cur, !macros.length));
   macros.forEach((m, i) => {
     const id = "pe-m" + i;
-    box.append(el("div", { class: "copyhead" }, el("span", { class: "muted", text: macros.length > 1 ? `Part ${i + 1} of ${macros.length}` : "" }),
+    const part = macros.length > 1 ? `Part ${i + 1} of ${macros.length}` : "";
+    $("#pe-title").hidden = true;      // the title sits on the same line as the first Copy button
+    box.append(el("div", { class: "copyhead" }, i === 0 ? el("h3", {}, "Send this to Burger on Discord", part ? el("span", { class: "muted part", text: " · " + part }) : "") : el("span", { class: "muted", text: part }),
       el("button", { class: "copy", "data-copy": id, text: "Copy" })),
       el("textarea", { id, readonly: true, rows: 2 }, m));
   });
