@@ -200,6 +200,11 @@ const NAMED = [
 function matchEnchant(text, group) {
   const t = text.toLowerCase();
   const cands = Object.entries(S.cat.enchants).filter(([, e]) => inGroup(e, group));
+  if (group === "Ranged") {                      // armory says "Scope (+7 Damage)"
+    const n = Number(t.match(/\+\s*(\d+)/)?.[1]), key = /hit|crit/.test(t) ? "rhit" : "rdmg";
+    const hit = cands.find(([, e]) => e.t[key] === (key === "rhit" ? e.t.rhit : n));
+    return hit?.[0] ?? null;
+  }
   const named = t.match(/^enchant (.+?)\s*(\(|$)/);
   if (named) { const hit = cands.find(([, e]) => e.n.toLowerCase() === named[1]); if (hit) return hit[0]; }
   for (const [re, nm] of NAMED) if (re.test(t)) {
