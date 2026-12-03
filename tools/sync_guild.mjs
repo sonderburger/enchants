@@ -71,7 +71,8 @@ async function syncPrices() {
     }
   }
   const house = (env.AH_HOUSE && { id: env.AH_HOUSE, name: "PvP Horde" }) || houses.find(h => (h.name || "").toLowerCase().includes(FACTION)) || { id: FACTION === "horde" ? 6 : 2 };
-  const min = {}, qty = {};
+  const lists = {}, qty = {};
+  const DEPTH = Number(env.PRICE_DEPTH || 50);   // average of the cheapest 50 units, so one odd listing can't skew it
   let seen = 0;
   for (const path of [`/data/wow/ruleset/${RULESET}/auctions/${house.id}`, `/data/wow/ruleset/${RULESET}/auctions/${house.id}/commodities`]) {
     const data = await get(path, DYN).catch(e => { console.log(path, e.message); return null; });
@@ -82,14 +83,25 @@ async function syncPrices() {
       const q = a.quantity || 1;
       const unit = a.unit_price ?? (a.buyout ? Math.round(a.buyout / q) : null);
       if (!unit) continue;
-      if (!min[id] || unit < min[id]) min[id] = unit;
+      (lists[id] ||= []).push([unit, q]);
       qty[id] = (qty[id] || 0) + q;
     }
+  }
+  const min = {};
+  for (const [id, l] of Object.entries(lists)) {
+    l.sort((a, b) => a[0] - b[0]);
+    let units = 0, total = 0;
+    for (const [unit, q] of l) {
+      const take = Math.min(q, DEPTH - units);
+      units += take; total += take * unit;
+      if (units >= DEPTH) break;
+    }
+    min[id] = Math.round(total / units);
   }
   const n = Object.keys(min).length;
   console.log(`auctions scanned: ${seen}, priced items: ${n} of ${wanted.size}`);
   if (!n) return;
-  await writeFile(PRICES, JSON.stringify({ updated: new Date().toISOString(), source: `Blizzard AH (${house.name || FACTION})`, p: min, q: qty }));
+  await writeFile(PRICES, JSON.stringify({ updated: new Date().toISOString(), source: `Blizzard AH (${house.name || FACTION}), average of the cheapest ${DEPTH}`, p: min, q: qty }));
 }
 await syncPrices().catch(e => console.log("prices skipped:", e.message));
 
