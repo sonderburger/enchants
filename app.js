@@ -447,13 +447,13 @@ function vatsState(slot) {
   const cur = current(slot);
   const queued = !!S.ench[slot];
   if (cur?.empty) return { code: "-", cls: "na", line1: "nothing equipped" };
-  if (cur?.missing) return { code: queued ? "🔨" : "❌", cls: queued ? "plan" : "miss", line1: "no enchant" };
-  if (cur?.unknown) return { code: queued ? "🔨" : "❔", cls: queued ? "plan" : "unk", line1: "not tracked" };
+  if (cur?.missing) return { code: queued ? "⚙️" : "❌", cls: queued ? "plan" : "miss", line1: "no enchant" };
+  if (cur?.unknown) return { code: queued ? "⚙️" : "❔", cls: queued ? "plan" : "unk", line1: "not tracked" };
   if (cur?.text) {
     const k = cur.key && S.cat.enchants[cur.key];
-    return { code: queued ? "🔨" : "✅", cls: queued ? "plan" : "ok", line1: k ? `${shortName(k.n)} · ${k.st}` : shortName(cur.text) };
+    return { code: queued ? "⚙️" : "✅", cls: queued ? "plan" : "ok", line1: k ? `${shortName(k.n)} · ${k.st}` : shortName(cur.text) };
   }
-  return { code: queued ? "🔨" : "·", cls: queued ? "plan" : "unk", line1: queued ? "queued" : "pick an enchant" };
+  return { code: queued ? "⚙️" : "·", cls: queued ? "plan" : "unk", line1: queued ? "queued" : "pick an enchant" };
 }
 function vatsOptions(slot) {
   if (!slotGroups()[slot] || current(slot)?.empty) return [];
@@ -494,7 +494,7 @@ function renderVats() {
           title: o.owned ? "What this character has now" : q ? "Queued - click to remove" : "Click to queue",
           onclick: () => { if (o.owned) return; if (q) delete S.ench[slot]; else S.ench[slot] = o.k; markPreset(null); renderAll(); },
           onmousemove: ev => tip(ev, matsTip(o.k)), onmouseleave: ev => tip(ev, null) },
-          el("span", { class: "q", text: o.owned ? "✅" : q ? "🔨" : `#${o.rank}` }),
+          el("span", { class: "q", text: o.owned ? "✅" : q ? "⚙️" : `#${o.rank}` }),
           el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x === 1 && !o.owned ? " (AH)" : "") + (o.e.bop && !o.owned ? " · BoP" : "") + (o.owned ? ` · yours #${o.rank}` : "") }),
           el("span", { class: "st", text: o.e.st }),
           el("span", { class: "pr", text: o.owned ? "have it" : o.unknown && !o.c ? "no AH price" : (o.unknown ? "≥" : "") + money(o.c, true) })));
