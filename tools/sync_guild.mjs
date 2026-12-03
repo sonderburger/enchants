@@ -63,7 +63,7 @@ async function syncPrices() {
   console.log("auction houses:", JSON.stringify(houses.map(h => [h.id, h.name])));
   if (env.PROBE_HOUSES) {                    // one-off: compare every house of our faction
     for (const h of houses.filter(h => (h.name || "").toLowerCase().includes(FACTION))) {
-      const d = await get(`/data/wow/ruleset/${RULESET}/auctions/${h.id}`, DYN).catch(() => null);
+      const d = await get(`/data/wow/ruleset/${RULESET}/auctions/${h.id}/commodities`, DYN).catch(() => null);
       const m = {};
       for (const a of d?.auctions || []) { const id = a.item?.id; if (![14344, 16204, 16203, 11178, 11176].includes(id)) continue;
         const u = a.unit_price ?? (a.buyout ? Math.round(a.buyout / (a.quantity || 1)) : null); if (u && (!m[id] || u < m[id])) m[id] = u; }
