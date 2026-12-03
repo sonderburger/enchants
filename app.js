@@ -245,7 +245,8 @@ function slotOptions(slot, trim) {
   if (cur?.key) { const o = all.find(x => x.k === cur.key); if (o) keep.set(o.k, o); }
   const top = Math.max(0, ...[...keep.values()].map(o => o.s));
   const must0 = new Set([...(spec.bis[slot] || []), cur?.key]);
-  let list = [...keep.values()].filter(o => must0.has(o.k) || o.s >= top * .2).sort((a, b) => a.s - b.s || a.c - b.c);
+  // keep cheap small upgrades too (a +5 Int staff is still better than nothing); the slot lists filter by budget
+  let list = [...keep.values()].sort((a, b) => a.s - b.s || a.c - b.c);
   if (trim && list.length > 3) {      // show 3: the current pick, the guide's pick, then the best of the rest
     const keep = new Set([S.ench[slot], (spec.bis[slot] || []).find(k => list.some(o => o.k === k && o.e.k))].filter(Boolean));
     for (const o of [...list].reverse()) { if (keep.size >= 3) break; if (o.e.k) keep.add(o.k); }
