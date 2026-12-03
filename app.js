@@ -582,19 +582,29 @@ function shopping() {
   }
   return { mats: [...mats.entries()].sort((a, b) => (price(b[0]) ?? 0) * b[1] - (price(a[0]) ?? 0) * a[1]), cons };
 }
+// little copy button for each shopping row (for people searching the AH by hand)
+function copyName(id) {
+  return el("button", { class: "cp", title: "Copy item name", "aria-label": `Copy ${iname(id)}`, text: "📋",
+    onclick: e => {
+      const b = e.currentTarget, done = () => { b.textContent = "✅"; setTimeout(() => b.textContent = "📋", 1200); };
+      (navigator.clipboard?.writeText(iname(id)) || Promise.reject()).then(done, () => {
+        const t = el("textarea", {}, iname(id)); document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); done();
+      });
+    } });
+}
 function table(tbody, rows, empty) {
   tbody.replaceChildren(el("tr", {}, el("th", { text: "Item" }), el("th", { class: "n", text: "Qty" }), el("th", { class: "n", text: "Each" }), el("th", { class: "n", text: "Total" })));
   let sum = 0, unk = false;
   for (const [id, q] of rows) {
     const bop = S.cat.items[id]?.bop;
     if (bop) {
-      tbody.append(el("tr", { class: "bop" }, el("td", {}, el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })),
+      tbody.append(el("tr", { class: "bop" }, el("td", {}, copyName(id), el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })),
         el("td", { class: "n", text: q }), el("td", { class: "n muted", colspan: 2, text: `BoP (found in ${bop})` })));
       continue;
     }
     const p = price(id);
     if (p == null) unk = true; else sum += p * q;
-    tbody.append(el("tr", {}, el("td", {}, el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })), el("td", { class: "n", text: q }),
+    tbody.append(el("tr", {}, el("td", {}, copyName(id), el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })), el("td", { class: "n", text: q }),
       el("td", { class: "n" + (p == null ? " unk" : ""), text: p == null ? "?" : money(p) }),
       el("td", { class: "n" + (p == null ? " unk" : ""), text: p == null ? "?" : money(p * q) })));
   }

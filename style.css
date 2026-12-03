@@ -273,3 +273,5 @@ tr.bop td { color: var(--muted, #9a9aa8); }
   40% { transform: scale(3) rotate(4deg); text-shadow: 0 0 10px #f2c14e; }
   100% { transform: scale(1) rotate(0); text-shadow: none; }
 }
+button.cp { background: none; border: 0; padding: 0 6px 0 0; font-size: 13px; cursor: pointer; opacity: .55; vertical-align: -1px; }
+button.cp:hover { opacity: 1; transform: none; }
