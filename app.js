@@ -93,6 +93,7 @@ function animateSlider(to, ms, ease, done) {
 }
 const easeOutBack = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
 const easeInQuart = t => t * t * t * t;
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);      // glides straight to the target, no overshoot
 function rerunPreset() {
   const p = S.preset;
   if (p === "bis") bisEnchants(); else autoEnchants(+$("#ebudget").value);
@@ -108,7 +109,7 @@ function budgetLoadout(animate = true) {
   const spend = Math.max(5, Math.min(10, Math.ceil(autoEnchants(pick, true).cost / 10000)));
   autoEnchants(spend); markPreset("budget");                // picks land right away, the slider catches up
   if (!animate) { sliderAnim++; $("#ebudget").value = spend; $("#ebudget-out").textContent = spend + "g"; renderAll(); return; }
-  animateSlider(spend, 900, easeOutBack, () => { renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
+  animateSlider(spend, 900, easeOutCubic, () => { renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
 }
 // unlimited = the guide's pick for every slot (falling back to the best we can make), not just the priciest
 function unlimitedBudget(animate = true) {
