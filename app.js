@@ -471,6 +471,7 @@ function renderVats() {
     const st = states[slot];
     const opts = vatsOptions(slot);
     const bis = S.spec.bis[slot] || [];
+    if (st.cls === "miss" && !opts.length) st.line1 = "no enchant within budget";
     return el("div", { class: "vats-tag " + st.cls, "data-slot": slot },
       el("div", { class: "head", title: st.line1 },
         el("span", { class: "code", text: st.code }),
