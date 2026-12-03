@@ -502,9 +502,9 @@ function renderShopping() {
 function renderMacros() {
   const box = $("#pe-macros"); box.replaceChildren();
   const keys = SLOT_ORDER.filter(s => S.ench[s] && !S.cat.enchants[S.ench[s]].x).map(s => S.ench[s]);
-  const name = $("#pe-name").value.trim().toLowerCase().replace(/["\\]/g, "");
+  const name = (S.member?.name || "").trim().toLowerCase().replace(/["\\]/g, "");
   if (!keys.length) { box.append(el("p", { class: "hint", text: "Pick some enchants from Burger first (armor kits and spikes you apply yourself)." })); return; }
-  if (!name) { box.append(el("p", { class: "warn", text: "Enter your character's name (First Last)." })); return; }
+  if (!name) return;
   const head = `/run local n="${name}" CreateCusWorkOrder(n) for _,k in ipairs({`;
   const head2 = `/run local n="${name}" for _,k in ipairs({`;
   const tail = `}) do AddRequestedEnchant(n,k) end`;
@@ -556,7 +556,6 @@ function chooseSpec(spec, restore) {
   const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
     text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
   $("#guide-link").replaceChildren("Picks follow ", g, " - hover any item in the shopping list for its Wowhead tooltip.");
-  if (S.member) $("#pe-name").value = S.member.name;
   location.hash = S.member ? "c=" + memberSlug(S.member) + "&s=" + spec.id : "s=" + spec.id;
   renderAll();
 }
@@ -697,7 +696,6 @@ async function boot() {
   $("#btn-bis").onclick = () => { bisEnchants(); markPreset("bis"); renderAll(); };
   $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; markPreset(null); renderAll(); };
   $("#upgrade").onchange = e => { S.upgrade = e.target.checked; autoEnchants(+$("#ebudget").value); renderAll(); };
-  $("#pe-name").oninput = renderMacros;
   document.addEventListener("click", e => {
     const b = e.target.closest("button.copy"); if (!b) return;
     const ta = document.getElementById(b.dataset.copy); if (!ta) return;
