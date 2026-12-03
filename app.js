@@ -427,6 +427,7 @@ const ANCHORS = {
   "Orc-MALE":      { Head: [42.5, 38], Necklace: [45, 43], Chest: [46.5, 47], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [40, 64], Cloak: [58, 43], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [63, 78] },
   "Orc-FEMALE":    { Head: [49, 35], Necklace: [49, 40], Chest: [48.5, 45.5], Bracer: [37, 52.5], Weapon: [34.5, 58.5], Legs: [44, 61.5], Cloak: [59, 40], Gloves: [62, 54], "Off-hand": [63.5, 58], Boots: [42, 78.5] },
   "Windshaper Skyborne-FEMALE": { Head: [50, 37], Necklace: [50, 40.5], Chest: [50, 45], Bracer: [42.5, 53], Weapon: [39, 60], Legs: [46.5, 63], Cloak: [57, 42.5], Gloves: [58, 57], "Off-hand": [60, 60], Boots: [52.5, 78.5] },
+  "Windshaper Skyborne-MALE": { Head: [46.5, 34], Necklace: [45.5, 38.5], Chest: [46.5, 43], Bracer: [38, 51], Weapon: [30, 61], Legs: [45, 65], Cloak: [55.5, 40], Gloves: [58, 55], "Off-hand": [60, 58], Boots: [41, 78.5] },
   // weapon-setup tweaks on top of the race one (what's held in the off hand changes where it sits)
   "Undead-MALE|1H+Shield":   { Gloves: [58, 55], "Off-hand": [66, 56] },
   "Undead-FEMALE|DW":        { "Off-hand": [58.5, 61.5] },
