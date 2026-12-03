@@ -577,6 +577,7 @@ function renderShopping() {
   const b = table($("#cons-table"), cons, "No consumables picked.");
   const n = Object.keys(S.ench).length;
   $("#mat-note").textContent = n ? `(${n} enchant${n > 1 ? "s" : ""})` : "";
+  $("#totals").hidden = !SHOW_CONS;   // with enchants only, the table's own Total row says it
   $("#totals").innerHTML = SHOW_CONS
     ? `Enchants <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b> · Consumables <b>${(b.unk ? "≥ " : "") + money(b.sum)}</b> · All <b>${money(a.sum + b.sum)}</b>`
     : `Total <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b>`;
