@@ -9,6 +9,10 @@ const MIN_LEVEL = Number(env.MIN_LEVEL || 20);
 const NS = `profile-forever-${REGION}`;
 const API = `https://${REGION}.api.blizzard.com`;
 const FILE = new URL("../data/guild.json", import.meta.url);
+const PRICES = new URL("../data/prices.json", import.meta.url);
+const CATALOG = new URL("../data/catalog.json", import.meta.url);
+const RULESET = env.RULESET_ID || "1";            // 1 = PvP
+const FACTION = (env.AH_FACTION || "horde").toLowerCase();
 
 const CLASS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest", 7: "Shaman", 8: "Mage", 9: "Warlock", 11: "Druid" };
 const SLOT = { NECK: "Necklace", BACK: "Cloak", CHEST: "Chest", WRIST: "Bracer", HANDS: "Gloves", FEET: "Boots", LEGS: "Legs", MAIN_HAND: "Weapon", OFF_HAND: "Off-hand" };
@@ -33,8 +37,8 @@ async function token() {
 }
 
 const TOKEN = await token();
-async function get(path) {
-  const url = `${API}${path}?namespace=${NS}&locale=en_US`;
+async function get(path, ns = NS) {
+  const url = `${API}${path}?namespace=${ns}&locale=en_US`;
   for (let i = 0; i < 3; i++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
     if (r.status === 404) return null;
@@ -49,6 +53,36 @@ async function pool(list, n, fn) {
   let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < list.length) { const j = i++; await fn(list[j]); } }));
 }
+
+// ---- auction house prices (lowest unit buyout for every item the site uses)
+async function syncPrices() {
+  const DYN = `dynamic-forever-${REGION}`;
+  const wanted = new Set(Object.keys(JSON.parse(await readFile(CATALOG, "utf8")).items).map(Number));
+  const index = await get(`/data/wow/ruleset/${RULESET}/auctions/`, DYN);
+  const houses = index?.auctions || index?.houses || [];
+  console.log("auction houses:", JSON.stringify(houses.map(h => [h.id, h.name])));
+  const house = houses.find(h => (h.name || "").toLowerCase().includes(FACTION)) || { id: FACTION === "horde" ? 6 : 2 };
+  const min = {}, qty = {};
+  let seen = 0;
+  for (const path of [`/data/wow/ruleset/${RULESET}/auctions/${house.id}`, `/data/wow/ruleset/${RULESET}/auctions/${house.id}/commodities`]) {
+    const data = await get(path, DYN).catch(e => { console.log(path, e.message); return null; });
+    for (const a of data?.auctions || []) {
+      seen++;
+      const id = a.item?.id;
+      if (!wanted.has(id)) continue;
+      const q = a.quantity || 1;
+      const unit = a.unit_price ?? (a.buyout ? Math.round(a.buyout / q) : null);
+      if (!unit) continue;
+      if (!min[id] || unit < min[id]) min[id] = unit;
+      qty[id] = (qty[id] || 0) + q;
+    }
+  }
+  const n = Object.keys(min).length;
+  console.log(`auctions scanned: ${seen}, priced items: ${n} of ${wanted.size}`);
+  if (!n) return;
+  await writeFile(PRICES, JSON.stringify({ updated: new Date().toISOString(), source: `Blizzard AH (${house.name || FACTION})`, p: min, q: qty }));
+}
+await syncPrices().catch(e => console.log("prices skipped:", e.message));
 
 const old = JSON.parse(await readFile(FILE, "utf8").catch(() => "{}"));
 const prev = new Map((old.members || []).map(m => [m.name.toLowerCase(), m]));

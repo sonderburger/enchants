@@ -654,7 +654,13 @@ document.addEventListener("error", e => {          // icon CDN unreachable: fall
 async function boot() {
   S.cat = await getJSON("data/catalog.json");
   if (!S.cat) { document.body.prepend(el("p", { class: "warn", text: "Could not load data/catalog.json" })); return; }
-  const pd = S.cat.priceTime ? new Date(S.cat.priceTime * 1000) : null;
+  const live = await getJSON("data/prices.json");
+  let priceSrc = "TSM";
+  if (live?.p && Object.keys(live.p).length) {
+    for (const [id, p] of Object.entries(live.p)) if (S.cat.items[id]) { S.cat.items[id].p = p; S.cat.items[id].s = "ah"; }
+    priceSrc = "Blizzard AH";
+  }
+  const pd = live?.updated ? new Date(live.updated) : S.cat.priceTime ? new Date(S.cat.priceTime * 1000) : null;
   if (pd) {
     $("#price-date").textContent = `(${pd.toLocaleDateString()})`;
     const tickPrices = window.tickPrices = () => {
@@ -664,8 +670,8 @@ async function boot() {
         const e = $(id);
         if (!e) continue;
         e.className = "age " + cls;
-        e.textContent = `AH prices from TSM, ${ago(pd)}`;
-        e.title = `TSM auction data for ${S.cat.priceRealm || "your server"}, downloaded ${pd.toLocaleString()}. ` +
+        e.textContent = `AH prices from ${priceSrc}, ${ago(pd)}`;
+        e.title = `${priceSrc === "TSM" ? `TSM auction data for ${S.cat.priceRealm || "your server"}` : live.source}, updated ${pd.toLocaleString()}. ` +
           (cls === "fresh" ? "Less than a day old." : cls === "aging" ? "1-3 days old, double-check on the AH." : "Over 3 days old, prices may be off.");
       }
     };

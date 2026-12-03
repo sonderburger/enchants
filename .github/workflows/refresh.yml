@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Pull gear from the armory
+      - name: Pull gear and AH prices from Blizzard
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
@@ -31,7 +31,7 @@ jobs:
         run: |
           git config user.name "sonderburger"
           git config user.email "sonderburger@users.noreply.github.com"
-          git add data/guild.json
+          git add data/guild.json data/prices.json 2>/dev/null || git add data/guild.json
           git diff --cached --quiet && exit 0
           git commit -m "Refresh guild data"
           git push
