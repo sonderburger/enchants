@@ -105,15 +105,16 @@ function budgetLoadout() {
   let pick = 10;
   for (let g = 5; g <= 10; g += 0.5) if (autoEnchants(g, true).score >= top * .95) { pick = g; break; }
   const spend = Math.max(5, Math.min(10, Math.ceil(autoEnchants(pick, true).cost / 10000)));
-  markPreset("budget");
-  animateSlider(spend, 900, easeOutBack, () => { autoEnchants(spend); markPreset("budget"); renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
+  autoEnchants(spend); markPreset("budget");                // picks land right away, the slider catches up
+  animateSlider(spend, 900, easeOutBack, () => { renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
 }
 function unlimitedBudget() {
   setBop(true);
   const max = +$("#ebudget").max;
+  autoEnchants(1e9); markPreset("bis");
   animateSlider(max, 260, easeInQuart, () => {
     $("#ebudget-out").textContent = "∞";
-    autoEnchants(1e9); markPreset("bis"); renderAll();
+    renderAll();
     pulse($(".controls"), "slam");
   });
 }
@@ -640,7 +641,8 @@ function chooseSpec(spec, restore) {
   S.qty = {};
   renderSpecs();
   $("#planner").hidden = false;
-  if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); markPreset(null); }
+  // a new character or spec re-runs the active button: Unlimited stays unlimited, anything else gets Budget Loadout
+  if (restore) Object.assign(S, restore); else { autoConsumables(+$("#cbudget").value); S.preset === "bis" ? unlimitedBudget() : budgetLoadout(); }
   const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
     text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
   $("#guide-link").replaceChildren("Picks follow ", g, " - hover any item in the shopping list for its Wowhead tooltip.");
