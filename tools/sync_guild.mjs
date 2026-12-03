@@ -70,10 +70,14 @@ await pool(members, 6, async m => {
   if (before?.role) m.role = before.role;
   const eq = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/equipment`).catch(() => null);
   if (!eq?.equipped_items) {               // keep the last known data for this character
-    if (before) Object.assign(m, { items: before.items, ench: before.ench, checked: before.checked, miss: before.miss, temp: before.temp, inv: before.inv });
+    if (before) Object.assign(m, { items: before.items, ench: before.ench, checked: before.checked, miss: before.miss, temp: before.temp, inv: before.inv, img: before.img });
     return;
   }
   ok++;
+  const media = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/character-media`).catch(() => null);
+  const asset = k => media?.assets?.find(a => a.key === k)?.value;
+  if (asset("avatar") || asset("main-raw") || asset("main")) m.img = { avatar: asset("avatar"), full: asset("main-raw") || asset("main") };
+  else if (before?.img) m.img = before.img;
   m.items = {}; m.ench = {}; m.checked = []; m.miss = []; m.inv = {};
   for (const it of eq.equipped_items) {
     const slot = SLOT[it.slot?.type];

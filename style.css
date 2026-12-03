@@ -61,6 +61,9 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 40px; display: grid
 .cls img { width: 20px; height: 20px; border-radius: 4px; }
 .char-card .badge img { width: 34px; height: 34px; border-radius: 8px; display: block; }
 .char-card .links { margin-left: auto; font-size: 12.5px; white-space: nowrap; }
+.char-card { flex-wrap: wrap; }
+.char-card .render { flex-basis: 100%; max-height: 360px; object-fit: contain; object-position: center; margin-top: 6px; border-radius: 6px;
+  background: radial-gradient(ellipse at center, #2a2a36 0%, transparent 70%); }
 .ago { color: var(--text); }
 .cls, .spec { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .cls .dot { width: 10px; height: 10px; border-radius: 50%; }

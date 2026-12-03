@@ -270,7 +270,7 @@ function renderEnchants() {
     const label = el("div", { class: "slot" }, el("b", { text: SLOT_LABEL[slot] || slot }));
     if (slot === "Weapon" || slot === "Off-hand") label.append(el("div", { class: "have", style: "color:var(--muted)", text: GROUP_LABEL[group] }));
     if (cur?.empty) label.append(el("div", { class: "have", text: "nothing equipped" }));
-    else if (cur?.unknown) label.append(el("div", { class: "have", style: "color:var(--muted)", text: "not tracked — check in game" }));
+    else if (cur?.unknown) label.append(el("div", { class: "have", style: "color:var(--muted)", text: "not tracked - check in game" }));
     else if (cur?.missing) {
       label.append(el("div", { class: "have miss", text: "✗ no enchant" }));
       if (cur.temp) label.append(el("div", { class: "have temp", text: `only ${cur.temp} (temporary)` }));
@@ -439,7 +439,7 @@ function chooseSpec(spec, restore) {
   if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); markPreset("budget"); }
   const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
     text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
-  $("#guide-link").replaceChildren("Picks follow ", g, " — hover any item in the shopping list for its Wowhead tooltip.");
+  $("#guide-link").replaceChildren("Picks follow ", g, " - hover any item in the shopping list for its Wowhead tooltip.");
   if (S.member) $("#pe-name").value = S.member.name;
   location.hash = S.member ? "c=" + memberSlug(S.member) + "&s=" + spec.id : "s=" + spec.id;
   renderAll();
@@ -466,12 +466,13 @@ function chooseMember(m) {
   const card = $("#char-card");
   card.hidden = false;
   card.replaceChildren(
-    el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}` }, el("img", { src: classIcon(cls), alt: cls })),
+    el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}` }, el("img", { src: m.img?.avatar || classIcon(cls), alt: cls })),
     el("div", {}, el("div", { class: "nm", text: m.name }),
       el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls} · ` +
         (missing.length ? `missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` : "every tracked slot is enchanted") +
         (m.level < 60 ? " · not level 60 yet" : "") })),
     el("div", { class: "links" }, el("a", { href: armoryUrl(m), target: "_blank", rel: "noopener", text: "Armory ↗" })));
+  if (m.img?.full) card.append(el("img", { class: "render", src: m.img.full, alt: m.name, onerror: e => e.target.remove() }));
   renderRoster(cls, m);
   $("#upgrade-wrap").hidden = false;
   S.cls = cls; renderClasses();
@@ -492,7 +493,7 @@ function renderRoster(open, current) {
       onclick: () => { const same = S.rosterOpen === name; renderRoster(same ? null : name, S.member); } },
       el("img", { src: classIcon(name), alt: name }), el("span", { class: "n", text: n })));
   }
-  box.append(el("button", { class: "cicon q", title: "Anonymous lookup — pick any class and spec", onclick: () => setMode("anon") },
+  box.append(el("button", { class: "cicon q", title: "Anonymous lookup - pick any class and spec", onclick: () => setMode("anon") },
     el("img", { src: ICON("inv_misc_questionmark"), alt: "Anonymous" })));
   S.rosterOpen = open || null;
   list.hidden = !open;
@@ -566,7 +567,7 @@ async function boot() {
     $("#guild-date").textContent = `(${d.toLocaleDateString()})`;
     setupSearch();
   } else {
-    $("#guild-status").textContent = "Guild data hasn't been synced yet — use Anonymous mode for now.";
+    $("#guild-status").textContent = "Guild data hasn't been synced yet - use Anonymous mode for now.";
     $("#search").disabled = true;
   }
 
