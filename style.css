@@ -261,3 +261,6 @@ tr.bop td { color: var(--muted, #9a9aa8); }
 .char-card .nm .armory { font-weight: 400; font-size: 12.5px; margin-left: 10px; }
 .char-card .ds.miss { color: #ff6d5e; }
 .char-card .ds.ok { color: var(--good, #6dff8e); }
+.spark { position: fixed; width: 5px; height: 5px; border-radius: 50%; pointer-events: none; z-index: 50;
+  background: #fff3b0; box-shadow: 0 0 6px 2px #f2c14e, 0 0 12px 4px #ff9d2e88; }
+.spark:nth-child(3n) { width: 3px; height: 3px; }

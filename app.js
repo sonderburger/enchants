@@ -95,10 +95,11 @@ const easeOutBack = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2)
 const easeInQuart = t => t * t * t * t;
 function rerunPreset() {
   const p = S.preset;
-  autoEnchants(p === "bis" ? 1e9 : +$("#ebudget").value); markPreset(p); renderAll();
+  if (p === "bis") bisEnchants(); else autoEnchants(+$("#ebudget").value);
+  markPreset(p); renderAll();
 }
 function setBop(on) { S.bop = on; $("#bop").checked = on; }
-function budgetLoadout() {
+function budgetLoadout(animate = true) {
   setBop(false);
   // find where the cheapest good kit sits between 5g and 10g: the smallest budget that gets 95% of what 10g buys
   const top = autoEnchants(10, true).score;
@@ -106,17 +107,37 @@ function budgetLoadout() {
   for (let g = 5; g <= 10; g += 0.5) if (autoEnchants(g, true).score >= top * .95) { pick = g; break; }
   const spend = Math.max(5, Math.min(10, Math.ceil(autoEnchants(pick, true).cost / 10000)));
   autoEnchants(spend); markPreset("budget");                // picks land right away, the slider catches up
+  if (!animate) { sliderAnim++; $("#ebudget").value = spend; $("#ebudget-out").textContent = spend + "g"; renderAll(); return; }
   animateSlider(spend, 900, easeOutBack, () => { renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
 }
-function unlimitedBudget() {
+// unlimited = the guide's pick for every slot (falling back to the best we can make), not just the priciest
+function unlimitedBudget(animate = true) {
   setBop(true);
   const max = +$("#ebudget").max;
-  autoEnchants(1e9); markPreset("bis");
+  bisEnchants(); markPreset("bis");
+  if (!animate) { sliderAnim++; $("#ebudget").value = max; $("#ebudget-out").textContent = "∞"; renderAll(); return; }
   animateSlider(max, 260, easeInQuart, () => {
     $("#ebudget-out").textContent = "∞";
     renderAll();
     pulse($(".controls"), "slam");
+    sparks($("#ebudget"));
   });
+}
+function sparks(input) {
+  const r = input.getBoundingClientRect(), x0 = r.right - 10, y0 = r.top + r.height / 2;
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement("i");
+    s.className = "spark";
+    s.style.left = x0 + "px"; s.style.top = y0 + "px";
+    document.body.append(s);
+    const a = (-Math.PI / 2) + (Math.random() - .35) * Math.PI * 1.1;   // mostly up and to the right
+    const v = 60 + Math.random() * 120, dx = Math.cos(a) * v, dy = Math.sin(a) * v;
+    s.animate([
+      { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.9)`, opacity: 1, offset: .55 },
+      { transform: `translate(calc(-50% + ${dx * 1.3}px), calc(-50% + ${dy + 70}px)) scale(.3)`, opacity: 0 },
+    ], { duration: 550 + Math.random() * 450, easing: "cubic-bezier(.15,.7,.4,1)" }).onfinish = () => s.remove();
+  }
 }
 function pulse(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
 
@@ -389,17 +410,22 @@ const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: [
 const ANCHORS = {
   "Troll-MALE":    { Necklace: [50, 39.5], Chest: [50, 46], Bracer: [32, 52], Weapon: [26, 62.5], Legs: [50, 66], Cloak: [65, 34], Gloves: [71.5, 57], "Off-hand": [74, 62], Boots: [60, 79] },
   "Troll-FEMALE":  { Necklace: [47, 37], Chest: [47.5, 42], Bracer: [35, 51.5], Weapon: [32, 55.5], Legs: [47, 64], Cloak: [61, 37], Gloves: [63, 51.5], "Off-hand": [60, 54.5], Boots: [44, 79] },
-  "Tauren-MALE":   { Necklace: [45, 44], Chest: [46, 47.5], Bracer: [25.5, 56.5], Weapon: [23, 63.5], Legs: [47.5, 66], Cloak: [63, 42], Gloves: [71, 60], "Off-hand": [74, 65], Boots: [56, 78.5] },
+  "Tauren-MALE":   { Head: [44.5, 39], Necklace: [45, 46], Chest: [46.5, 50], Bracer: [25.5, 56.5], Weapon: [21, 63.5], Legs: [47.5, 66], Cloak: [63, 42], Gloves: [72.5, 58], "Off-hand": [74, 65], Boots: [56, 78.5] },
   "Tauren-FEMALE": { Necklace: [45, 38.5], Chest: [47, 43.5], Bracer: [32, 51.5], Weapon: [28, 59.5], Legs: [46, 62], Cloak: [60, 39], Gloves: [66, 56], "Off-hand": [70, 58], Boots: [44, 77] },
-  "Undead-MALE":   { Necklace: [41.5, 43.5], Chest: [47, 48], Bracer: [36, 54], Weapon: [34, 58.5], Legs: [43, 64.5], Cloak: [55, 43], Gloves: [62, 59], "Off-hand": [54, 62.5], Boots: [40, 76.5] },
-  "Undead-FEMALE": { Necklace: [47.7, 44.5], Chest: [47, 48.5], Bracer: [37.7, 54.7], Weapon: [34, 61.5], Legs: [46.5, 67.5], Cloak: [56.5, 42], Gloves: [61, 57], "Off-hand": [63.5, 62.5], Boots: [44, 79] },
-  "Orc-MALE":      { Necklace: [41, 44.6], Chest: [45, 51], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [46, 67], Cloak: [66, 40], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [55.6, 78.6] },
-  "Orc-FEMALE":    { Necklace: [49, 38.5], Chest: [48, 44], Bracer: [37, 51], Weapon: [33, 57], Legs: [44, 61], Cloak: [59, 40], Gloves: [62, 50], "Off-hand": [63.5, 56], Boots: [42, 78.5] },
+  "Undead-MALE":   { Head: [43, 38.5], Necklace: [44.5, 44.5], Chest: [48.5, 48.5], Bracer: [36, 54], Weapon: [33, 59], Legs: [43, 66], Cloak: [55, 43], Gloves: [62, 59], "Off-hand": [54, 62.5], Boots: [40, 76.5] },
+  "Undead-FEMALE": { Necklace: [47.7, 44.5], Chest: [47, 48.5], Bracer: [37.7, 54.7], Weapon: [35, 61], Legs: [46.5, 67.5], Cloak: [56.5, 42], Gloves: [61, 57], "Off-hand": [63.5, 62.5], Boots: [44, 79] },
+  "Orc-MALE":      { Head: [42.5, 38], Necklace: [45, 43], Chest: [46.5, 47], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [46, 67], Cloak: [58, 43], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [63, 78] },
+  "Orc-FEMALE":    { Head: [49, 35], Necklace: [49, 40], Chest: [48.5, 45.5], Bracer: [37, 52.5], Weapon: [34.5, 58.5], Legs: [44, 61.5], Cloak: [59, 40], Gloves: [62, 54], "Off-hand": [63.5, 58], Boots: [42, 78.5] },
+  "Windshaper Skyborne-FEMALE": { Head: [50, 37], Necklace: [50, 40.5], Chest: [50, 45], Bracer: [42.5, 53], Weapon: [39, 60], Legs: [46.5, 63], Cloak: [57, 42.5], Gloves: [58, 57], "Off-hand": [60, 60], Boots: [52.5, 78.5] },
+  // weapon-setup tweaks on top of the race one (what's held in the off hand changes where it sits)
+  "Undead-MALE|1H+Shield":   { Gloves: [58, 55], "Off-hand": [66, 56] },
+  "Undead-FEMALE|DW":        { "Off-hand": [58.5, 61.5] },
+  "Tauren-MALE|DW":          { "Off-hand": [66, 61] },
   default:         { Necklace: [44, 41.5], Chest: [46, 48], Bracer: [32, 54.6], Weapon: [27, 60.6], Legs: [47, 66], Cloak: [61, 40], Gloves: [66, 54.6], "Off-hand": [71, 58.6], Boots: [54, 79] },
   outline:         { Necklace: [50, 21], Chest: [45, 30], Bracer: [29, 45], Weapon: [26, 53], Legs: [44, 72], Cloak: [66, 25], Gloves: [72, 49], "Off-hand": [74, 54], Boots: [56, 95] },
 };
 // head sits a little above the neck on every model
-for (const a of Object.values(ANCHORS)) a.Head ||= [a.Necklace[0] + 1, a.Necklace[1] - (a === ANCHORS.outline ? 11 : 7)];
+for (const a of Object.values(ANCHORS)) if (a.Necklace) a.Head ||= [a.Necklace[0] + 1, a.Necklace[1] - (a === ANCHORS.outline ? 11 : 7)];
 const VATS_NAME = { Head: "head", Necklace: "neck", Chest: "chest", Bracer: "wrists", Weapon: "main hand", Legs: "legs",
   Cloak: "back", Gloves: "hands", "Off-hand": "off hand", Boots: "feet" };
 const shortName = n => n.replace(/^Enchant [^-]+- /, "").replace(/ \(.*\)$/, "").replace(/^(2H Weapon|Weapon|Bracer|Chest|Cloak|Gloves|Boots|Shield|Necklace|Off-Hand) - /, "");
@@ -460,7 +486,8 @@ function renderVats() {
           el("span", { class: "pr", text: o.owned ? "have it" : (o.unknown ? "≥" : "") + money(o.c, true) })));
       })) : null);
   }));
-  const anchorSet = img ? (ANCHORS[`${m.race}-${m.gender}`] || ANCHORS.default) : ANCHORS.outline;
+  const rk = `${m?.race}-${m?.gender}`;
+  const anchorSet = img ? { ...(ANCHORS[rk] || ANCHORS.default), ...(ANCHORS[`${rk}|${S.setup}`] || {}) } : ANCHORS.outline;
   const fig = el("div", { class: "vats-fig", "data-anchors": JSON.stringify(anchorSet) },
     el("img", { class: img ? "render" : "outline", src: img || "figure.svg", alt: m ? m.name : "",
       onerror: e => { e.target.src = "figure.svg"; e.target.className = "outline"; e.target.parentNode.dataset.anchors = JSON.stringify(ANCHORS.outline); requestAnimationFrame(drawVatsLines); } }),
@@ -644,7 +671,7 @@ function chooseSpec(spec, restore) {
   renderSpecs();
   $("#planner").hidden = false;
   // a new character or spec re-runs the active button: Unlimited stays unlimited, anything else gets Budget Loadout
-  if (restore) Object.assign(S, restore); else { autoConsumables(+$("#cbudget").value); S.preset === "bis" ? unlimitedBudget() : budgetLoadout(); }
+  if (restore) Object.assign(S, restore); else { autoConsumables(+$("#cbudget").value); S.preset === "bis" ? unlimitedBudget(false) : budgetLoadout(false); }
   const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
     text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
   $("#guide-link").replaceChildren(g);
@@ -791,8 +818,8 @@ async function boot() {
   let t1, t2;
   $("#ebudget").oninput = e => { sliderAnim++; $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); markPreset(null); renderAll(); }, 60); };
   $("#cbudget").oninput = e => { $("#cbudget-out").textContent = e.target.value + "g"; clearTimeout(t2); t2 = setTimeout(() => { autoConsumables(+e.target.value); renderAll(); }, 60); };
-  $("#btn-budget").onclick = budgetLoadout;
-  $("#btn-bis").onclick = unlimitedBudget;
+  $("#btn-budget").onclick = () => budgetLoadout();
+  $("#btn-bis").onclick = () => unlimitedBudget();
   $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; markPreset(null); renderAll(); };
   $("#upgrade").onchange = e => { S.upgrade = e.target.checked; rerunPreset(); };
   $("#bop").onchange = e => { S.bop = e.target.checked; rerunPreset(); };
