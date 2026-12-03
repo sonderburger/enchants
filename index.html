@@ -6,7 +6,7 @@
 <title>Sonder · Build Your Burger</title>
 <meta name="description" content="Pick your WoW Forever class and spec, set a budget, and get an enchanting materials + consumables shopping list with a TSM search string.">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=1796321519">
+<link rel="stylesheet" href="style.css?v=1796322368">
 <script>const whTooltips = { colorLinks: true, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
 </head>
@@ -59,7 +59,7 @@
           <option value="1H">One-hand only</option>
         </select>
       </div>
-      <div class="ctl slider">
+      <div class="ctl slider" id="ebudget-wrap">
         <label class="lbl" for="ebudget">Enchant budget <output id="ebudget-out">5g</output></label>
         <input id="ebudget" type="range" min="5" max="150" step="1" value="5">
       </div>
@@ -68,8 +68,8 @@
         <input id="cbudget" type="range" min="5" max="150" step="1" value="5">
       </div>
       <div class="ctl buttons">
-        <button id="btn-budget" class="primary">Budget Kit</button>
-        <button id="btn-bis" title="Every slot set to the guide's top pick that Burger can make">Guide BiS</button>
+        <button id="btn-budget" class="big">💰 Budget Loadout</button>
+        <button id="btn-bis" class="big gold" title="The best enchant for every slot, whatever it costs">👑 Unlimited Budget</button>
         <button id="btn-clear" class="ghost">Clear</button>
       </div>
       <label class="check" id="upgrade-wrap" hidden><input type="checkbox" id="upgrade"> Also upgrade slots that already have an enchant</label>
@@ -114,6 +114,6 @@
   </div>
 </main>
 
-<script src="app.js?v=1796321519"></script>
+<script src="app.js?v=1796322368"></script>
 </body>
 </html>

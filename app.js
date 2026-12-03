@@ -8,7 +8,8 @@ const CLASSES = {
 };
 const SLOT_ORDER = ["Weapon", "Off-hand", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Legs", "Boots"];
 const ARMOR = { Necklace: "Necklace", Cloak: "Cloak", Chest: "Chest", Bracer: "Bracer", Gloves: "Gloves", Legs: "Legs", Boots: "Boots" };
-const inGroup = (e, g) => e.g === g || (e.gs && e.gs.includes(g));
+// plain "Weapon -" enchants go on any weapon, "2H Weapon -" only on two-handers
+const inGroup = (e, g) => e.g === g || (g === "2H" && e.g === "1H") || (e.gs && e.gs.includes(g));
 const SETUP_GROUPS = {
   "2H": { Weapon: "2H", ...ARMOR },
   "DW": { Weapon: "1H", "Off-hand": "1H", ...ARMOR },
@@ -75,7 +76,41 @@ function markPreset(p) {
   S.preset = p;
   $("#btn-budget").classList.toggle("active", p === "budget");
   $("#btn-bis").classList.toggle("active", p === "bis");
+  $("#ebudget-wrap").classList.toggle("unlimited", p === "bis");
 }
+/* ---- budget slider animations ---- */
+let sliderAnim = 0;
+function animateSlider(to, ms, ease, done) {
+  const input = $("#ebudget"), out = $("#ebudget-out");
+  const from = +input.value, t0 = performance.now(), id = ++sliderAnim;
+  const step = now => {
+    if (id !== sliderAnim) return;
+    const t = Math.min(1, (now - t0) / ms), v = from + (to - from) * ease(t);
+    input.value = Math.round(v); out.textContent = Math.round(v) + "g";
+    if (t < 1) requestAnimationFrame(step); else done?.();
+  };
+  requestAnimationFrame(step);
+}
+const easeOutBack = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+const easeInQuart = t => t * t * t * t;
+function budgetLoadout() {
+  // find where the cheapest good kit sits between 5g and 10g: the smallest budget that gets 95% of what 10g buys
+  const top = autoEnchants(10, true).score;
+  let pick = 10;
+  for (let g = 5; g <= 10; g += 0.5) if (autoEnchants(g, true).score >= top * .95) { pick = g; break; }
+  const spend = Math.max(5, Math.min(10, Math.ceil(autoEnchants(pick, true).cost / 10000)));
+  markPreset("budget");
+  animateSlider(spend, 900, easeOutBack, () => { autoEnchants(spend); markPreset("budget"); renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
+}
+function unlimitedBudget() {
+  const max = +$("#ebudget").max;
+  animateSlider(max, 260, easeInQuart, () => {
+    $("#ebudget-out").textContent = "∞";
+    autoEnchants(1e9); markPreset("bis"); renderAll();
+    pulse($(".controls"), "slam");
+  });
+}
+function pulse(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
 
 /* ------------------------------------------------------------------ money */
 function money(c, short) {
@@ -216,7 +251,7 @@ function slotLocked(slot) {        // guild mode: slot already enchanted and we'
 }
 
 /* ------------------------------------------------------------------ auto pickers */
-function autoEnchants(budgetG) {
+function autoEnchants(budgetG, dry) {
   let left = budgetG * 10000;
   const state = {};
   const opts = {};
@@ -239,8 +274,11 @@ function autoEnchants(budgetG) {
     left -= pick.dc;
     state[pick.slot] = { s: pick.o.s, c: pick.o.c, k: pick.o.k };
   }
-  S.ench = {};
-  for (const [slot, st] of Object.entries(state)) if (st.k) S.ench[slot] = st.k;
+  const picks = {};
+  let score = 0, cost = 0;
+  for (const [slot, st] of Object.entries(state)) { if (st.k) { picks[slot] = st.k; cost += st.c; } score += st.s; }
+  if (!dry) S.ench = picks;
+  return { picks, score, cost };
 }
 function bisEnchants() {
   S.ench = {};
@@ -354,23 +392,25 @@ function vatsState(slot) {
   const cur = current(slot);
   const queued = !!S.ench[slot];
   if (cur?.empty) return { code: "-", cls: "na", line1: "nothing equipped" };
-  if (cur?.missing) return { code: queued ? "⏳" : "✗", cls: queued ? "plan" : "miss", line1: "no enchant" };
-  if (cur?.unknown) return { code: queued ? "⏳" : "?", cls: queued ? "plan" : "unk", line1: "not tracked" };
+  if (cur?.missing) return { code: queued ? "⏳" : "❌", cls: queued ? "plan" : "miss", line1: "no enchant" };
+  if (cur?.unknown) return { code: queued ? "⏳" : "❔", cls: queued ? "plan" : "unk", line1: "not tracked" };
   if (cur?.text) {
     const k = cur.key && S.cat.enchants[cur.key];
-    return { code: queued ? "⏳" : "✓", cls: queued ? "plan" : "ok", line1: k ? `${shortName(k.n)} · ${k.st}` : shortName(cur.text) };
+    return { code: queued ? "⏳" : "✅", cls: queued ? "plan" : "ok", line1: k ? `${shortName(k.n)} · ${k.st}` : shortName(cur.text) };
   }
   return { code: queued ? "⏳" : "·", cls: queued ? "plan" : "unk", line1: queued ? "queued" : "pick an enchant" };
 }
 function vatsOptions(slot) {
   if (!SETUP_GROUPS[S.setup][slot] || current(slot)?.empty) return [];
   const cur = current(slot);
-  const all = slotOptions(slot).filter(o => o.k !== cur?.key);
-  const known = all.filter(o => o.e.k).sort((a, b) => b.s - a.s);
-  const keep = known.slice(0, 3);
-  const sel = S.ench[slot] && all.find(o => o.k === S.ench[slot]);
+  const ranked = slotOptions(slot).filter(o => o.e.k || o.k === cur?.key).sort((a, b) => b.s - a.s || a.c - b.c);
+  ranked.forEach((o, i) => { o.rank = i + 1; o.owned = o.k === cur?.key; });
+  const keep = ranked.slice(0, 3);
+  const sel = S.ench[slot] && ranked.find(o => o.k === S.ench[slot]);
   if (sel && !keep.includes(sel)) keep[keep.length ? keep.length - 1 : 0] = sel;   // the queued pick always shows
-  return keep.sort((a, b) => b.s - a.s);
+  const own = ranked.find(o => o.owned);
+  if (own && !keep.includes(own)) keep.push(own);                                  // what they have, at its real rank
+  return keep.sort((a, b) => a.rank - b.rank);
 }
 function renderVats() {
   const box = $("#vats");
@@ -392,14 +432,14 @@ function renderVats() {
       opts.length ? el("ul", { class: "vopts" }, ...opts.map(o => {
         const q = S.ench[slot] === o.k;
         return el("li", {}, el("button", {
-          class: "vopt" + (q ? " queued" : ""), "aria-pressed": q ? "true" : "false",
-          title: q ? "Queued - click to remove" : "Click to queue",
-          onclick: () => { if (q) delete S.ench[slot]; else S.ench[slot] = o.k; markPreset(null); renderAll(); },
+          class: "vopt" + (q ? " queued" : "") + (o.owned ? " owned" : ""), "aria-pressed": q ? "true" : "false",
+          title: o.owned ? "What this character has now" : q ? "Queued - click to remove" : "Click to queue",
+          onclick: () => { if (o.owned) return; if (q) delete S.ench[slot]; else S.ench[slot] = o.k; markPreset(null); renderAll(); },
           onmousemove: ev => tip(ev, matsTip(o.k)), onmouseleave: ev => tip(ev, null) },
-          el("span", { class: "q", text: q ? "⏳" : "" }),
-          el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x ? " (AH)" : "") }),
+          el("span", { class: "q", text: o.owned ? "✅" : q ? "⏳" : `#${o.rank}` }),
+          el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x && !o.owned ? " (AH)" : "") + (o.owned ? ` · yours #${o.rank}` : "") }),
           el("span", { class: "st", text: o.e.st }),
-          el("span", { class: "pr", text: (o.unknown ? "≥" : "") + money(o.c, true) })));
+          el("span", { class: "pr", text: o.owned ? "have it" : (o.unknown ? "≥" : "") + money(o.c, true) })));
       })) : null);
   }));
   const anchorSet = img ? (ANCHORS[`${m.race}-${m.gender}`] || ANCHORS.default) : ANCHORS.outline;
@@ -559,7 +599,7 @@ function chooseSpec(spec, restore) {
   S.qty = {};
   renderSpecs();
   $("#planner").hidden = false;
-  if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); markPreset("budget"); }
+  if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); markPreset(null); }
   const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
     text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
   $("#guide-link").replaceChildren("Picks follow ", g, " - hover any item in the shopping list for its Wowhead tooltip.");
@@ -703,13 +743,10 @@ async function boot() {
 
   $("#weapon").onchange = e => { S.setup = e.target.value; autoEnchants(+$("#ebudget").value); renderAll(); };
   let t1, t2;
-  $("#ebudget").oninput = e => { $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); markPreset("budget"); renderAll(); }, 60); };
+  $("#ebudget").oninput = e => { sliderAnim++; $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); markPreset(null); renderAll(); }, 60); };
   $("#cbudget").oninput = e => { $("#cbudget-out").textContent = e.target.value + "g"; clearTimeout(t2); t2 = setTimeout(() => { autoConsumables(+e.target.value); renderAll(); }, 60); };
-  $("#btn-budget").onclick = () => {
-    for (const id of ["ebudget", "cbudget"]) { $("#" + id).value = 5; $(`#${id}-out`).textContent = "5g"; }
-    S.qty = {}; autoEnchants(5); autoConsumables(5); markPreset("budget"); renderAll();
-  };
-  $("#btn-bis").onclick = () => { bisEnchants(); markPreset("bis"); renderAll(); };
+  $("#btn-budget").onclick = budgetLoadout;
+  $("#btn-bis").onclick = unlimitedBudget;
   $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; markPreset(null); renderAll(); };
   $("#upgrade").onchange = e => { S.upgrade = e.target.checked; autoEnchants(+$("#ebudget").value); renderAll(); };
   document.addEventListener("click", e => {
