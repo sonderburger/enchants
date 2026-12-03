@@ -94,6 +94,6 @@ await pool(members, 6, async m => {
 
 if (!ok) throw new Error("no equipment came back, keeping the old file");
 members.sort((a, b) => a.name.localeCompare(b.name));
-const out = { updated: new Date().toISOString(), source: "Battle.net armory", guild: { name: roster.guild?.name || old.guild?.name || GUILD, ruleset: roster.guild?.ruleset?.name || old.guild?.ruleset || null, region: REGION }, members };
+const out = { updated: new Date().toISOString(), source: "Battle.net armory", guild: { name: old.guild?.name || roster.guild?.name || GUILD, ruleset: roster.guild?.ruleset?.name || old.guild?.ruleset || null, region: REGION }, members };
 await writeFile(FILE, JSON.stringify(out));
 console.log(`${members.length} characters, ${ok} with gear`);

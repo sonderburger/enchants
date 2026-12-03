@@ -174,8 +174,10 @@ function current(slot) {          // what the selected guild member already has 
     if (m.miss?.includes(slot)) return { missing: true };
     if (slot === "Necklace" || (slot === "Off-hand" && S.setup === "1H+OH")) return { unknown: true };
   }
-  const text = m.ench?.[slot] || null;
-  return { text: text || "enchanted", key: text && group ? matchEnchant(text, group) : null };
+  let text = m.ench?.[slot] || null;
+  const key = text && group ? matchEnchant(text, group) : null;
+  if (text && !key && /armor \+\d+/i.test(text) && /and/i.test(text)) text = `Armor kit (${text})`;
+  return { text: text || "enchanted", key };
 }
 
 /* ------------------------------------------------------------------ option lists */
