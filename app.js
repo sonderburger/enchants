@@ -6,8 +6,8 @@ const CLASSES = {
   Rogue: { id: 4, color: "#FFF468" }, Priest: { id: 5, color: "#FFFFFF" }, Shaman: { id: 7, color: "#0070DD" },
   Mage: { id: 8, color: "#3FC7EB" }, Warlock: { id: 9, color: "#8788EE" }, Druid: { id: 11, color: "#FF7C0A" },
 };
-const SLOT_ORDER = ["Weapon", "Off-hand", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Legs", "Boots"];
-const ARMOR = { Necklace: "Necklace", Cloak: "Cloak", Chest: "Chest", Bracer: "Bracer", Gloves: "Gloves", Legs: "Legs", Boots: "Boots" };
+const SLOT_ORDER = ["Weapon", "Off-hand", "Head", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Legs", "Boots"];
+const ARMOR = { Head: "Head", Necklace: "Necklace", Cloak: "Cloak", Chest: "Chest", Bracer: "Bracer", Gloves: "Gloves", Legs: "Legs", Boots: "Boots" };
 // plain "Weapon -" enchants go on any weapon, "2H Weapon -" only on two-handers
 const inGroup = (e, g) => e.g === g || (g === "2H" && e.g === "1H") || (e.gs && e.gs.includes(g));
 const SETUP_GROUPS = {
@@ -93,7 +93,13 @@ function animateSlider(to, ms, ease, done) {
 }
 const easeOutBack = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
 const easeInQuart = t => t * t * t * t;
+function rerunPreset() {
+  const p = S.preset;
+  autoEnchants(p === "bis" ? 1e9 : +$("#ebudget").value); markPreset(p); renderAll();
+}
+function setBop(on) { S.bop = on; $("#bop").checked = on; }
 function budgetLoadout() {
+  setBop(false);
   // find where the cheapest good kit sits between 5g and 10g: the smallest budget that gets 95% of what 10g buys
   const top = autoEnchants(10, true).score;
   let pick = 10;
@@ -103,6 +109,7 @@ function budgetLoadout() {
   animateSlider(spend, 900, easeOutBack, () => { autoEnchants(spend); markPreset("budget"); renderAll(); pulse($("#ebudget-wrap"), "calibrated"); });
 }
 function unlimitedBudget() {
+  setBop(true);
   const max = +$("#ebudget").max;
   animateSlider(max, 260, easeInQuart, () => {
     $("#ebudget-out").textContent = "∞";
@@ -143,7 +150,7 @@ function score(key, spec, slot) {
 function enchantCost(key) {
   const e = S.cat.enchants[key];
   let c = 0, unknown = false;
-  for (const [id, q] of e.m) { const p = price(id); if (p == null) unknown = true; else c += p * q; }
+  for (const [id, q] of e.m) { if (S.cat.items[id]?.bop) continue; const p = price(id); if (p == null) unknown = true; else c += p * q; }
   return { c, unknown };
 }
 
@@ -227,6 +234,7 @@ function slotOptions(slot, trim) {
   if (!group) return [];
   const all = Object.entries(S.cat.enchants).filter(([, e]) => inGroup(e, group))
     .map(([k, e]) => ({ k, e, s: score(k, spec, slot), ...enchantCost(k) })).filter(o => o.s > 0)
+    .filter(o => S.bop || !o.e.bop || o.k === current(slot)?.key)
     .filter(o => !(slot === "Chest" && /Armor Kit/.test(o.e.n) && !(spec.bis.Chest || []).includes(o.k) && o.k !== current(slot)?.key));
   const known = all.filter(o => o.e.k).sort((a, b) => (a.c - b.c) || (b.s - a.s));
   const keep = new Map(); let best = 0;
@@ -374,7 +382,7 @@ function renderEnchants() {
 }
 
 /* ---- body map: every enchant slot pointed at the character, with its options underneath ---- */
-const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: ["Cloak", "Gloves", "Off-hand", "Boots"] };
+const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: ["Head", "Cloak", "Gloves", "Off-hand", "Boots"] };
 // where each slot's line lands on the render (% of the 480x720 box), by race and gender
 const ANCHORS = {
   "Troll-MALE":    { Necklace: [50, 39.5], Chest: [50, 46], Bracer: [32, 52], Weapon: [26, 62.5], Legs: [50, 66], Cloak: [65, 34], Gloves: [71.5, 57], "Off-hand": [74, 62], Boots: [60, 79] },
@@ -388,7 +396,9 @@ const ANCHORS = {
   default:         { Necklace: [44, 41.5], Chest: [46, 48], Bracer: [32, 54.6], Weapon: [27, 60.6], Legs: [47, 66], Cloak: [61, 40], Gloves: [66, 54.6], "Off-hand": [71, 58.6], Boots: [54, 79] },
   outline:         { Necklace: [50, 21], Chest: [45, 30], Bracer: [29, 45], Weapon: [26, 53], Legs: [44, 72], Cloak: [66, 25], Gloves: [72, 49], "Off-hand": [74, 54], Boots: [56, 95] },
 };
-const VATS_NAME = { Necklace: "neck", Chest: "chest", Bracer: "wrists", Weapon: "main hand", Legs: "legs",
+// head sits a little above the neck on every model
+for (const a of Object.values(ANCHORS)) a.Head ||= [a.Necklace[0] + 1, a.Necklace[1] - (a === ANCHORS.outline ? 11 : 7)];
+const VATS_NAME = { Head: "head", Necklace: "neck", Chest: "chest", Bracer: "wrists", Weapon: "main hand", Legs: "legs",
   Cloak: "back", Gloves: "hands", "Off-hand": "off hand", Boots: "feet" };
 const shortName = n => n.replace(/^Enchant [^-]+- /, "").replace(/ \(.*\)$/, "").replace(/^(2H Weapon|Weapon|Bracer|Chest|Cloak|Gloves|Boots|Shield|Necklace|Off-Hand) - /, "");
 function vatsState(slot) {
@@ -443,7 +453,7 @@ function renderVats() {
           onclick: () => { if (o.owned) return; if (q) delete S.ench[slot]; else S.ench[slot] = o.k; markPreset(null); renderAll(); },
           onmousemove: ev => tip(ev, matsTip(o.k)), onmouseleave: ev => tip(ev, null) },
           el("span", { class: "q", text: o.owned ? "✅" : q ? "⏳" : `#${o.rank}` }),
-          el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x && !o.owned ? " (AH)" : "") + (o.owned ? ` · yours #${o.rank}` : "") }),
+          el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x === 1 && !o.owned ? " (AH)" : "") + (o.e.bop && !o.owned ? " · BoP" : "") + (o.owned ? ` · yours #${o.rank}` : "") }),
           el("span", { class: "st", text: o.e.st }),
           el("span", { class: "pr", text: o.owned ? "have it" : (o.unknown ? "≥" : "") + money(o.c, true) })));
       })) : null);
@@ -544,6 +554,12 @@ function table(tbody, rows, empty) {
   tbody.replaceChildren(el("tr", {}, el("th", { text: "Item" }), el("th", { class: "n", text: "Qty" }), el("th", { class: "n", text: "Each" }), el("th", { class: "n", text: "Total" })));
   let sum = 0, unk = false;
   for (const [id, q] of rows) {
+    const bop = S.cat.items[id]?.bop;
+    if (bop) {
+      tbody.append(el("tr", { class: "bop" }, el("td", {}, el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })),
+        el("td", { class: "n", text: q }), el("td", { class: "n muted", colspan: 2, text: `BoP (found in ${bop})` })));
+      continue;
+    }
     const p = price(id);
     if (p == null) unk = true; else sum += p * q;
     tbody.append(el("tr", {}, el("td", {}, el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })), el("td", { class: "n", text: q }),
@@ -563,7 +579,7 @@ function renderShopping() {
   $("#totals").innerHTML = SHOW_CONS
     ? `Enchants <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b> · Consumables <b>${(b.unk ? "≥ " : "") + money(b.sum)}</b> · All <b>${money(a.sum + b.sum)}</b>`
     : `Total <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b>`;
-  const names = [...new Set([...mats, ...cons].map(([id]) => iname(id)))];
+  const names = [...new Set([...mats, ...cons].filter(([id]) => !S.cat.items[id]?.bop).map(([id]) => iname(id)))];
   $("#tsm-all").value = names.map(n => `${n}/exact`).join(";");
 
   renderMacros();
@@ -572,7 +588,7 @@ function renderMacros() {
   const box = $("#pe-macros"); box.replaceChildren();
   const keys = SLOT_ORDER.filter(s => S.ench[s] && !S.cat.enchants[S.ench[s]].x).map(s => S.ench[s]);
   const name = (S.member?.name || "").trim().toLowerCase().replace(/["\\]/g, "");
-  if (!keys.length) { box.append(el("p", { class: "hint", text: "Pick some enchants from Burger first (armor kits and spikes you apply yourself)." })); return; }
+  if (!keys.length) { box.append(el("p", { class: "hint", text: "Pick some enchants from Burger first (armor kits, spikes and arcanums you handle yourself)." })); return; }
   if (!name) return;
   const head = `/run local n="${name}" CreateCusWorkOrder(n) for _,k in ipairs({`;
   const head2 = `/run local n="${name}" for _,k in ipairs({`;
@@ -771,7 +787,8 @@ async function boot() {
   $("#btn-budget").onclick = budgetLoadout;
   $("#btn-bis").onclick = unlimitedBudget;
   $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; markPreset(null); renderAll(); };
-  $("#upgrade").onchange = e => { S.upgrade = e.target.checked; autoEnchants(+$("#ebudget").value); renderAll(); };
+  $("#upgrade").onchange = e => { S.upgrade = e.target.checked; rerunPreset(); };
+  $("#bop").onchange = e => { S.bop = e.target.checked; rerunPreset(); };
   document.addEventListener("click", e => {
     const b = e.target.closest("button.copy"); if (!b) return;
     const ta = document.getElementById(b.dataset.copy); if (!ta) return;
