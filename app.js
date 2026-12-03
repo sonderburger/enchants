@@ -18,6 +18,16 @@ const SETUP_GROUPS = {
 const SLOT_LABEL = { Weapon: "Main hand", "Off-hand": "Off hand" };
 const GROUP_LABEL = { "2H": "Two-hander", "1H": "One-hand weapon", Shield: "Shield", Held: "Held off-hand" };
 
+const ICON = n => `https://wow.zamimg.com/images/wow/icons/large/${n}.jpg`;
+const classIcon = c => ICON("classicon_" + c.toLowerCase());
+const armoryUrl = m => `https://worldofwarcraft.blizzard.com/en-us/forever/${S.guild?.guild?.region || "us"}/armory/character/${encodeURIComponent(m.slug || m.name.toLowerCase().replace(/\s+/g, "-"))}`;
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 90) return "just now";
+  const m = Math.round(s / 60); if (m < 90) return `${m} minutes ago`;
+  const h = Math.round(m / 60); if (h < 36) return `${h} hour${h > 1 ? "s" : ""} ago`;
+  const d = Math.round(h / 24); return `${d} day${d > 1 ? "s" : ""} ago`;
+}
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -120,6 +130,14 @@ function matchEnchant(text, group) {
 // wowaudit gives item names, not item types, so the weapon setup is a best guess the user can change
 const SHIELDY = /buckler|shield|aegis|bulwark|immovable object|defender|barrier|bastion|protector/i;
 function setupFromMember(m) {
+  if (m?.inv?.Weapon) {
+    const mh = m.inv.Weapon, oh = m.inv["Off-hand"];
+    if (mh === "TWOHWEAPON") return "2H";
+    if (oh === "SHIELD") return "1H+Shield";
+    if (oh === "HOLDABLE") return "1H+OH";
+    if (oh) return "DW";
+    return "1H";
+  }
   if (!m?.items) return null;
   const mh = m.items.Weapon, oh = m.items["Off-hand"];
   if (!oh) return mh ? "2H" : null;
@@ -393,7 +411,7 @@ function renderClasses() {
   const box = $("#classes"); box.replaceChildren();
   for (const [name, c] of Object.entries(CLASSES)) {
     box.append(el("button", { class: "cls", "aria-pressed": S.cls === name ? "true" : "false", onclick: () => chooseClass(name) },
-      el("span", { class: "dot", style: `background:${c.color}` }), name));
+      el("img", { src: classIcon(name), alt: "" }), name));
   }
 }
 function renderSpecs() {
@@ -448,11 +466,13 @@ function chooseMember(m) {
   const card = $("#char-card");
   card.hidden = false;
   card.replaceChildren(
-    el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}`, text: (cls || "?")[0] }),
+    el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}` }, el("img", { src: classIcon(cls), alt: cls })),
     el("div", {}, el("div", { class: "nm", text: m.name }),
       el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls} · ` +
-        (missing.length ? `missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` : "every enchanting slot is enchanted") +
-        (m.level < 60 ? " · not level 60 yet" : "") })));
+        (missing.length ? `missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` : "every tracked slot is enchanted") +
+        (m.level < 60 ? " · not level 60 yet" : "") })),
+    el("div", { class: "links" }, el("a", { href: armoryUrl(m), target: "_blank", rel: "noopener", text: "Armory ↗" })));
+  renderRoster(cls, m);
   $("#upgrade-wrap").hidden = false;
   S.cls = cls; renderClasses();
   const spec = guessSpec(m);
@@ -460,6 +480,27 @@ function chooseMember(m) {
   if (spec) chooseSpec(spec); else $("#planner").hidden = true;
 }
 
+function renderRoster(open, current) {
+  const box = $("#roster-classes"); box.replaceChildren();
+  const list = $("#roster-list");
+  const by = {};
+  for (const m of S.guild?.members || []) (by[m.cls] ||= []).push(m);
+  for (const name of Object.keys(CLASSES)) {
+    const n = by[name]?.length || 0;
+    box.append(el("button", { class: "cicon", title: `${name} (${n})`, "aria-pressed": open === name ? "true" : "false", disabled: !n,
+      style: n ? null : "opacity:.35;cursor:default",
+      onclick: () => { const same = S.rosterOpen === name; renderRoster(same ? null : name, S.member); } },
+      el("img", { src: classIcon(name), alt: name }), el("span", { class: "n", text: n })));
+  }
+  box.append(el("button", { class: "cicon q", title: "Anonymous lookup — pick any class and spec", onclick: () => setMode("anon") },
+    el("img", { src: ICON("inv_misc_questionmark"), alt: "Anonymous" })));
+  S.rosterOpen = open || null;
+  list.hidden = !open;
+  if (!open) return;
+  const people = (by[open] || []).slice().sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
+  list.replaceChildren(...people.map(m => el("button", { "aria-current": current === m ? "true" : "false", onclick: () => chooseMember(m) },
+    el("span", { style: `color:${CLASSES[m.cls].color}`, text: m.name }), el("span", { class: "meta", text: `${m.level}${m.spec ? " " + m.spec : ""}` }))));
+}
 function setupSearch() {
   const input = $("#search"), list = $("#results");
   let idx = -1, hits = [];
@@ -499,6 +540,14 @@ function setMode(mode) {
 
 /* ------------------------------------------------------------------ boot */
 async function getJSON(url) { try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? r.json() : null; } catch { return null; } }
+document.addEventListener("error", e => {          // icon CDN unreachable: fall back to a coloured letter
+  const img = e.target;
+  if (img.tagName !== "IMG" || img.dataset.fb) return;
+  img.dataset.fb = 1;
+  const c = CLASSES[img.alt];
+  const span = el("span", { text: (img.alt || "?")[0], style: `display:grid;place-items:center;width:100%;height:100%;font-weight:700;color:#111;background:${c?.color || "#888"}` });
+  img.replaceWith(span);
+}, true);
 async function boot() {
   S.cat = await getJSON("data/catalog.json");
   if (!S.cat) { document.body.prepend(el("p", { class: "warn", text: "Could not load data/catalog.json" })); return; }
@@ -509,7 +558,11 @@ async function boot() {
   if (S.guild?.members?.length) {
     $("#guild-name").textContent = S.guild.guild?.name || "Sonder";
     const d = new Date(S.guild.updated);
-    $("#guild-status").textContent = `${S.guild.members.length} characters · enchants from wowaudit, updated ${d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    const src = S.guild.source?.startsWith("wowaudit") ? "wowaudit" : "the armory";
+    const tick = () => { $("#guild-status").innerHTML = `${S.guild.members.length} characters · gear from ${src} · data refreshed <b class="ago">${ago(S.guild.updated)}</b>`;
+      $("#guild-status").title = d.toLocaleString(); };
+    tick(); setInterval(tick, 30000);
+    renderRoster();
     $("#guild-date").textContent = `(${d.toLocaleDateString()})`;
     setupSearch();
   } else {

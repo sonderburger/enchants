@@ -1,0 +1,37 @@
+name: Refresh guild data
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pull gear from the armory
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          GUILD_SLUG: sonder
+          REGION: us
+        run: node tools/sync_guild.mjs
+      - name: Commit
+        run: |
+          git config user.name "sonderburger"
+          git config user.email "sonderburger@users.noreply.github.com"
+          git add data/guild.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh guild data"
+          git push

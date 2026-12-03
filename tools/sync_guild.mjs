@@ -1,0 +1,99 @@
+// Refreshes data/guild.json from the Battle.net API (WoW Forever profile data).
+// Needs BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET. Node 18+.
+import { readFile, writeFile } from "node:fs/promises";
+
+const env = process.env;
+const REGION = (env.REGION || "us").toLowerCase();
+const GUILD = (env.GUILD_SLUG || "sonder").toLowerCase();
+const MIN_LEVEL = Number(env.MIN_LEVEL || 20);
+const NS = `profile-forever-${REGION}`;
+const API = `https://${REGION}.api.blizzard.com`;
+const FILE = new URL("../data/guild.json", import.meta.url);
+
+const CLASS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest", 7: "Shaman", 8: "Mage", 9: "Warlock", 11: "Druid" };
+const SLOT = { NECK: "Necklace", BACK: "Cloak", CHEST: "Chest", WRIST: "Bracer", HANDS: "Gloves", FEET: "Boots", MAIN_HAND: "Weapon", OFF_HAND: "Off-hand" };
+const TEMP = /poison|spellstone|firestone|flametongue|frostbrand|windfury|rockbiter|sharpening|weightstone|wizard oil|mana oil|frost oil|shadow oil/i;
+
+if (!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET) {
+  console.log("No Battle.net credentials set, skipping.");
+  process.exit(0);
+}
+
+async function token() {
+  const r = await fetch("https://oauth.battle.net/token", {
+    method: "POST",
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${env.BLIZZARD_CLIENT_ID}:${env.BLIZZARD_CLIENT_SECRET}`).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  if (!r.ok) throw new Error(`token: HTTP ${r.status}`);
+  return (await r.json()).access_token;
+}
+
+const TOKEN = await token();
+async function get(path) {
+  const url = `${API}${path}?namespace=${NS}&locale=en_US`;
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    if (r.status === 404) return null;
+    if (r.status === 429 || r.status >= 500) { await new Promise(s => setTimeout(s, 1500 * (i + 1))); continue; }
+    if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+    return r.json();
+  }
+  return null;
+}
+
+async function pool(list, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < list.length) { const j = i++; await fn(list[j]); } }));
+}
+
+const old = JSON.parse(await readFile(FILE, "utf8").catch(() => "{}"));
+const prev = new Map((old.members || []).map(m => [m.name.toLowerCase(), m]));
+
+const roster = await get(`/data/wow/guild/${GUILD}/roster`);
+if (!roster?.members?.length) throw new Error(`no roster for ${GUILD} in ${NS}`);
+
+const members = roster.members.map(({ character: c, rank }) => ({
+  name: [c.name, c.surname].filter(Boolean).join(" "),
+  slug: c.slug || [c.name, c.surname].filter(Boolean).join("-").toLowerCase(),
+  cls: CLASS[c.playable_class?.id] || null,
+  level: c.level, rank,
+})).filter(m => m.cls && m.level >= MIN_LEVEL);
+
+let ok = 0;
+await pool(members, 6, async m => {
+  const before = prev.get(m.name.toLowerCase());
+  if (before?.spec) m.spec = before.spec;
+  if (before?.role) m.role = before.role;
+  const eq = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/equipment`).catch(() => null);
+  if (!eq?.equipped_items) {               // keep the last known data for this character
+    if (before) Object.assign(m, { items: before.items, ench: before.ench, checked: before.checked, miss: before.miss, temp: before.temp, inv: before.inv });
+    return;
+  }
+  ok++;
+  m.items = {}; m.ench = {}; m.checked = []; m.miss = []; m.inv = {};
+  for (const it of eq.equipped_items) {
+    const slot = SLOT[it.slot?.type];
+    if (!slot) continue;
+    m.items[slot] = it.name;
+    m.checked.push(slot);
+    if (slot === "Weapon" || slot === "Off-hand") m.inv[slot] = it.inventory_type?.type;
+    const texts = (it.enchantments || []).map(e => ({ t: (e.display_string || "").replace(/^Enchanted:\s*/i, "").trim(), type: e.enchantment_slot?.type }));
+    const perm = texts.find(e => e.t && e.type !== "TEMPORARY" && !TEMP.test(e.t));
+    const temp = texts.find(e => e.t && (e.type === "TEMPORARY" || TEMP.test(e.t)));
+    if (perm) m.ench[slot] = perm.t;
+    else {
+      m.miss.push(slot);
+      if (temp) (m.temp ||= {})[slot] = temp.t.replace(/\s*\(.*$/, "");
+    }
+  }
+});
+
+if (!ok) throw new Error("no equipment came back, keeping the old file");
+members.sort((a, b) => a.name.localeCompare(b.name));
+const out = { updated: new Date().toISOString(), source: "Battle.net armory", guild: { name: roster.guild?.name || old.guild?.name || GUILD, ruleset: roster.guild?.ruleset?.name || old.guild?.ruleset || null, region: REGION }, members };
+await writeFile(FILE, JSON.stringify(out));
+console.log(`${members.length} characters, ${ok} with gear`);
