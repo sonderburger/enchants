@@ -329,76 +329,111 @@ function renderEnchants() {
   }
 }
 
-/* ---- VATS-style body map: every enchant slot pointed at the character ---- */
-const VATS = {   // label column, and where its line lands on the figure (% of the 480x720 box)
-  left: [["Necklace", 50, 21], ["Chest", 45, 30], ["Bracer", 29, 45], ["Weapon", 26, 53], ["Legs", 44, 72]],
-  right: [["Cloak", 66, 25], ["Gloves", 72, 49], ["Off-hand", 74, 54], ["Boots", 56, 95]],
+/* ---- body map: every enchant slot pointed at the character, with its options underneath ---- */
+const VATS = { left: ["Necklace", "Chest", "Bracer", "Weapon", "Legs"], right: ["Cloak", "Gloves", "Off-hand", "Boots"] };
+// where each slot's line lands on the render (% of the 480x720 box), by race and gender
+const ANCHORS = {
+  "Troll-MALE":    { Necklace: [49, 36], Chest: [51, 43], Bracer: [33, 51], Weapon: [25, 61], Legs: [51, 66], Cloak: [65, 34], Gloves: [71, 50], "Off-hand": [79, 52], Boots: [60, 79] },
+  "Tauren-MALE":   { Necklace: [46, 47], Chest: [45.6, 49], Bracer: [26, 57.5], Weapon: [24, 64], Legs: [48, 66], Cloak: [63, 42], Gloves: [70, 57.5], "Off-hand": [73, 64], Boots: [57, 77] },
+  "Undead-FEMALE": { Necklace: [47.7, 43], Chest: [47, 48.5], Bracer: [37.7, 54.7], Weapon: [31.5, 59], Legs: [48, 66], Cloak: [56.5, 42], Gloves: [61.7, 54.7], "Off-hand": [64, 59], Boots: [50, 80] },
+  "Orc-MALE":      { Necklace: [41, 44.6], Chest: [45, 51], Bracer: [29.6, 55], Weapon: [24.4, 60], Legs: [46, 67], Cloak: [66, 40], Gloves: [69, 56], "Off-hand": [76.5, 59], Boots: [55.6, 78.6] },
+  "Undead-MALE":   { Necklace: [40, 42], Chest: [42.5, 48], Bracer: [34, 55], Weapon: [32, 59], Legs: [42.5, 66], Cloak: [54, 44], Gloves: [57, 55], "Off-hand": [61, 59], Boots: [47, 80] },
+  default:         { Necklace: [44, 41.5], Chest: [46, 48], Bracer: [32, 54.6], Weapon: [27, 60.6], Legs: [47, 66], Cloak: [61, 40], Gloves: [66, 54.6], "Off-hand": [71, 58.6], Boots: [54, 79] },
+  outline:         { Necklace: [50, 21], Chest: [45, 30], Bracer: [29, 45], Weapon: [26, 53], Legs: [44, 72], Cloak: [66, 25], Gloves: [72, 49], "Off-hand": [74, 54], Boots: [56, 95] },
 };
-const VATS_NAME = { Necklace: "the neck", Chest: "the chest", Bracer: "the wrists", Weapon: "main hand",
-  Cloak: "the back", Gloves: "the hands", "Off-hand": "off hand", Boots: "the feet", Legs: "the legs" };
+const VATS_NAME = { Necklace: "neck", Chest: "chest", Bracer: "wrists", Weapon: "main hand", Legs: "legs",
+  Cloak: "back", Gloves: "hands", "Off-hand": "off hand", Boots: "feet" };
+const shortName = n => n.replace(/^Enchant [^-]+- /, "").replace(/ \(.*\)$/, "").replace(/^(2H Weapon|Weapon|Bracer|Chest|Cloak|Gloves|Boots|Shield|Necklace|Off-Hand) - /, "");
 function vatsState(slot) {
   if (!SETUP_GROUPS[S.setup][slot]) return { code: "-", cls: "na", line1: "nothing to enchant" };
-  const cur = current(slot), pick = S.ench[slot] ? S.cat.enchants[S.ench[slot]] : null;
-  const short = t => t.replace(/^Enchant [^-]+- /, "").replace(/ \(.*\)$/, "").replace(/^(2H Weapon|Weapon|Bracer|Chest|Cloak|Gloves|Boots|Shield|Necklace|Off-Hand) - /, "");
-  const plan = pick ? short(pick.n) : null;
+  const cur = current(slot);
+  const queued = !!S.ench[slot];
   if (cur?.empty) return { code: "-", cls: "na", line1: "nothing equipped" };
-  if (cur?.missing) return { code: plan ? "+" : "✗", cls: plan ? "plan" : "miss", line1: "no enchant", line2: plan && `→ ${plan}` };
-  if (cur?.unknown) return { code: plan ? "+" : "?", cls: plan ? "plan" : "unk", line1: "not tracked", line2: plan && `→ ${plan}` };
+  if (cur?.missing) return { code: queued ? "⏳" : "✗", cls: queued ? "plan" : "miss", line1: "no enchant" };
+  if (cur?.unknown) return { code: queued ? "⏳" : "?", cls: queued ? "plan" : "unk", line1: "not tracked" };
   if (cur?.text) {
     const k = cur.key && S.cat.enchants[cur.key];
-    return { code: plan ? "▲" : "✓", cls: plan ? "plan" : "ok", line1: k ? `${short(k.n)} · ${k.st}` : short(cur.text), line2: plan && `→ ${plan}` };
+    return { code: queued ? "⏳" : "✓", cls: queued ? "plan" : "ok", line1: k ? `${shortName(k.n)} · ${k.st}` : shortName(cur.text) };
   }
-  return { code: plan ? "+" : "·", cls: plan ? "plan" : "unk", line1: plan ? "planned" : "pick an enchant", line2: plan };
+  return { code: queued ? "⏳" : "·", cls: queued ? "plan" : "unk", line1: queued ? "queued" : "pick an enchant" };
+}
+function vatsOptions(slot) {
+  if (!SETUP_GROUPS[S.setup][slot] || current(slot)?.empty) return [];
+  const cur = current(slot);
+  const all = slotOptions(slot).filter(o => o.k !== cur?.key);
+  const known = all.filter(o => o.e.k).sort((a, b) => b.s - a.s);
+  const keep = known.slice(0, 6);
+  const sel = S.ench[slot] && all.find(o => o.k === S.ench[slot]);
+  if (sel && !keep.includes(sel)) keep.push(sel);
+  return keep.sort((a, b) => b.s - a.s);
 }
 function renderVats() {
   const box = $("#vats");
   const m = S.member;
   const img = m?.img?.full;
-  const slots = [...VATS.left, ...VATS.right].map(([s]) => s);
+  const slots = [...VATS.left, ...VATS.right];
   const states = Object.fromEntries(slots.map(s => [s, vatsState(s)]));
   const live = slots.filter(s => states[s].cls !== "na");
-  const have = live.filter(s => states[s].cls === "ok" || (states[s].code === "▲")).length;
-  const planned = live.filter(s => S.ench[s]).length;
-  const col = (side) => el("div", { class: "vats-col " + side }, ...VATS[side].map(([slot]) => {
+  const have = live.filter(s => current(s)?.text).length;
+  const queued = live.filter(s => S.ench[s]).length;
+  const col = side => el("div", { class: "vats-col " + side }, ...VATS[side].map(slot => {
     const st = states[slot];
-    return el("button", { class: "vats-tag " + st.cls, "data-slot": slot, title: [st.line1, st.line2].filter(Boolean).join("\n"), onclick: () => {
-        const row = [...document.querySelectorAll("#enchant-rows .row")].find(r => r.querySelector(".opts")?.getAttribute("aria-label") === slot);
-        if (row) { row.scrollIntoView({ behavior: "smooth", block: "center" }); row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash"); }
-      } },
-      el("span", { class: "code", text: st.code }),
-      el("span", { class: "txt" }, el("b", { text: VATS_NAME[slot] }), el("span", { text: st.line1 }), st.line2 ? el("span", { class: "plan", text: st.line2 }) : null));
+    const opts = vatsOptions(slot);
+    const bis = S.spec.bis[slot] || [];
+    return el("div", { class: "vats-tag " + st.cls, "data-slot": slot },
+      el("div", { class: "head", title: st.line1 },
+        el("span", { class: "code", text: st.code }),
+        el("span", { class: "txt" }, el("b", { text: VATS_NAME[slot] }), el("span", { text: st.line1 }))),
+      opts.length ? el("ul", { class: "vopts" }, ...opts.map(o => {
+        const q = S.ench[slot] === o.k;
+        return el("li", {}, el("button", {
+          class: "vopt" + (q ? " queued" : ""), "aria-pressed": q ? "true" : "false",
+          title: q ? "Queued - click to remove" : "Click to queue",
+          onclick: () => { if (q) delete S.ench[slot]; else S.ench[slot] = o.k; markPreset(null); renderAll(); },
+          onmousemove: ev => tip(ev, matsTip(o.k)), onmouseleave: ev => tip(ev, null) },
+          el("span", { class: "q", text: q ? "⏳" : "" }),
+          el("span", { class: "nm", text: shortName(o.e.n) + (bis[0] === o.k ? " ★" : "") + (o.e.x ? " (AH)" : "") }),
+          el("span", { class: "st", text: o.e.st }),
+          el("span", { class: "pr", text: (o.unknown ? "≥" : "") + money(o.c, true) })));
+      })) : null);
   }));
-  const fig = el("div", { class: "vats-fig" },
-    el("img", { class: img ? "render" : "outline", src: img || "figure.svg", alt: m ? m.name : "", onerror: e => { e.target.src = "figure.svg"; e.target.className = "outline"; } }),
+  const anchorSet = img ? (ANCHORS[`${m.race}-${m.gender}`] || ANCHORS.default) : ANCHORS.outline;
+  const fig = el("div", { class: "vats-fig", "data-anchors": JSON.stringify(anchorSet) },
+    el("img", { class: img ? "render" : "outline", src: img || "figure.svg", alt: m ? m.name : "",
+      onerror: e => { e.target.src = "figure.svg"; e.target.className = "outline"; e.target.parentNode.dataset.anchors = JSON.stringify(ANCHORS.outline); requestAnimationFrame(drawVatsLines); } }),
     (() => { const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"); v.setAttribute("class", "vats-lines"); return v; })());
   box.replaceChildren(
-    el("div", { class: "vats-head" }, el("span", { text: m ? `Target: ${m.name}` : "Target" }),
-      el("span", { text: `${have}/${live.length} enchanted · ${planned} planned` })),
-    el("div", { class: "vats-body" }, col("left"), fig, col("right")),
-    el("div", { class: "vats-foot" }, "✓ has it · ✗ missing · ? not tracked · + planned · ▲ upgrade · click a slot to jump to it"));
+    el("div", { class: "vats-head" },
+      el("span", { text: m ? `Target: ${m.name}` : "Target" }),
+      el("span", { class: "age", id: "price-age2" }),
+      el("span", { text: `${have}/${live.length} enchanted · ${queued} queued` })),
+    el("div", { class: "vats-body" }, col("left"), fig, col("right")));
   requestAnimationFrame(drawVatsLines);
+  window.tickPrices?.();
 }
 function drawVatsLines() {
-  const box = $("#vats"), svg = box.querySelector(".vats-lines");
+  const box = $("#vats"), svg = box.querySelector(".vats-lines"), fig = box.querySelector(".vats-fig");
   if (!svg || !svg.isConnected) return;
   const fr = svg.getBoundingClientRect();
   if (!fr.width) return;
+  const anchors = JSON.parse(fig.dataset.anchors || "{}");
   const NS = "http://www.w3.org/2000/svg";
   svg.setAttribute("viewBox", `0 0 ${fr.width} ${fr.height}`);
   svg.replaceChildren();
-  for (const side of ["left", "right"]) for (const [slot, px, py] of VATS[side]) {
-    const tag = box.querySelector(`.vats-tag[data-slot="${slot}"]`);
-    if (!tag || tag.offsetParent === null) continue;
-    const tr = tag.getBoundingClientRect();
+  for (const side of ["left", "right"]) for (const slot of VATS[side]) {
+    const tag = box.querySelector(`.vats-tag[data-slot="${slot}"]`), head = tag?.querySelector(".head");
+    const a = anchors[slot];
+    if (!head || !a || head.offsetParent === null) continue;
+    const tr = head.getBoundingClientRect();
     const y0 = tr.top + tr.height / 2 - fr.top;
     const x0 = side === "left" ? tr.right - fr.left : tr.left - fr.left;
-    const x1 = fr.width * px / 100, y1 = fr.height * py / 100;
+    const x1 = fr.width * a[0] / 100, y1 = fr.height * a[1] / 100;
     const xm = side === "left" ? Math.max(x0 + 14, Math.min(x1 - 20, x0 + 40)) : Math.min(x0 - 14, Math.max(x1 + 20, x0 - 40));
+    const cls = tag.classList[1];
     const p = document.createElementNS(NS, "polyline");
-    p.setAttribute("points", `${x0},${y0} ${xm},${y0} ${x1},${y1}`);
-    p.setAttribute("class", tag.classList[1]);
+    p.setAttribute("points", `${x0},${y0} ${xm},${y0} ${x1},${y1}`); p.setAttribute("class", cls);
     const c = document.createElementNS(NS, "circle");
-    c.setAttribute("cx", x1); c.setAttribute("cy", y1); c.setAttribute("r", 3.5); c.setAttribute("class", tag.classList[1]);
+    c.setAttribute("cx", x1); c.setAttribute("cy", y1); c.setAttribute("r", 3.5); c.setAttribute("class", cls);
     svg.append(p, c);
   }
 }
@@ -488,7 +523,7 @@ function renderMacros() {
   });
 }
 function renderAll() {
-  renderEnchants(); renderCons(); renderShopping(); renderVats();
+  renderCons(); renderShopping(); renderVats();
   if (window.$WowheadPower?.refreshLinks) try { $WowheadPower.refreshLinks(); } catch {}
   try { localStorage.setItem("rkp", JSON.stringify({ spec: S.spec?.id, setup: S.setup, ench: S.ench,
     cons: Object.fromEntries(Object.entries(S.cons).map(([k, v]) => [k, [...v]])), qty: S.qty, member: S.member?.name })); } catch {}
@@ -620,11 +655,12 @@ async function boot() {
   const pd = S.cat.priceTime ? new Date(S.cat.priceTime * 1000) : null;
   if (pd) {
     $("#price-date").textContent = `(${pd.toLocaleDateString()})`;
-    const tickPrices = () => {
+    const tickPrices = window.tickPrices = () => {
       const h = (Date.now() - pd) / 3.6e6;
       const cls = h < 24 ? "fresh" : h < 72 ? "aging" : "stale";
       for (const id of ["#price-age", "#price-age2"]) {
         const e = $(id);
+        if (!e) continue;
         e.className = "age " + cls;
         e.textContent = `AH prices from TSM, ${ago(pd)}`;
         e.title = `TSM auction data for ${S.cat.priceRealm || "your server"}, downloaded ${pd.toLocaleString()}. ` +
