@@ -819,6 +819,8 @@ async function boot() {
   }
 
   S.guild = await getJSON("data/guild.json");
+  // characters the armory has no gear for (very low level) can't be planned, so leave them off the lists
+  if (S.guild?.members) S.guild.members = S.guild.members.filter(m => m.items && Object.keys(m.items).length);
   if (S.guild?.members?.length) {
     $("#guild-name").textContent = S.guild.guild?.name || "Sonder";
     const d = new Date(S.guild.updated);
