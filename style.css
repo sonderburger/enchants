@@ -188,8 +188,8 @@ button.big { padding: 12px 18px; font-size: 15px; font-weight: 700; border-radiu
 button.big:hover { transform: translateY(-1px); }
 button.big:active { transform: translateY(1px) scale(.98); }
 button.big.active { background: var(--gold); color: #1b1405; border-color: var(--gold); }
-button.big.gold { background: linear-gradient(180deg, #f7d36b, #c99a2e); color: #2a1c02; border-color: #f2c14e; }
-button.big.gold.active { box-shadow: 0 0 0 2px #f2c14e88, 0 0 18px #f2c14e88; }
+button.big.gold { color: var(--gold); }
+button.big.gold.active { background: linear-gradient(180deg, #f7d36b, #c99a2e); color: #2a1c02; border-color: #f2c14e; box-shadow: 0 0 0 2px #f2c14e88, 0 0 18px #f2c14e88; }
 input[type=range] { -webkit-appearance: none; appearance: none; height: 12px; border-radius: 999px; background: #2c2c38; border: 1px solid #3c3c4a; outline: none; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); border: 2px solid #1b1405; box-shadow: 0 0 6px #f2c14e88; cursor: pointer; }
 input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 2px solid #1b1405; cursor: pointer; }
