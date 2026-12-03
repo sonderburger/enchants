@@ -49,6 +49,7 @@ function ago(iso) {
   const d = Math.round(h / 24); return `${d} day${d > 1 ? "s" : ""} ago`;
 }
 const $ = s => document.querySelector(s);
+const SHOW_CONS = false;   // consumables are switched off until the enchanting part is finished
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -252,6 +253,7 @@ function bisEnchants() {
   }
 }
 function autoConsumables(budgetG) {
+  if (!SHOW_CONS) { S.cons = {}; return; }
   let left = budgetG * 10000;
   S.cons = {};
   for (const c of S.spec.cons) {
@@ -495,7 +497,9 @@ function renderShopping() {
   const b = table($("#cons-table"), cons, "No consumables picked.");
   const n = Object.keys(S.ench).length;
   $("#mat-note").textContent = n ? `(${n} enchant${n > 1 ? "s" : ""})` : "";
-  $("#totals").innerHTML = `Enchants <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b> · Consumables <b>${(b.unk ? "≥ " : "") + money(b.sum)}</b> · All <b>${money(a.sum + b.sum)}</b>`;
+  $("#totals").innerHTML = SHOW_CONS
+    ? `Enchants <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b> · Consumables <b>${(b.unk ? "≥ " : "") + money(b.sum)}</b> · All <b>${money(a.sum + b.sum)}</b>`
+    : `Total <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b>`;
   const names = [...new Set([...mats, ...cons].map(([id]) => iname(id)))];
   $("#tsm-all").value = names.map(n => `${n}/exact`).join(";");
 
@@ -525,7 +529,8 @@ function renderMacros() {
   });
 }
 function renderAll() {
-  renderCons(); renderShopping(); renderVats();
+  if (SHOW_CONS) renderCons();
+  renderShopping(); renderVats();
   if (window.$WowheadPower?.refreshLinks) try { $WowheadPower.refreshLinks(); } catch {}
   try { localStorage.setItem("rkp", JSON.stringify({ spec: S.spec?.id, setup: S.setup, ench: S.ench,
     cons: Object.fromEntries(Object.entries(S.cons).map(([k, v]) => [k, [...v]])), qty: S.qty, member: S.member?.name })); } catch {}

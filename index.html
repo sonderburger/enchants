@@ -63,7 +63,7 @@
         <label class="lbl" for="ebudget">Enchant budget <output id="ebudget-out">5g</output></label>
         <input id="ebudget" type="range" min="5" max="150" step="1" value="5">
       </div>
-      <div class="ctl slider">
+      <div class="ctl slider cons-only" hidden>
         <label class="lbl" for="cbudget">Consumable budget <output id="cbudget-out">5g</output></label>
         <input id="cbudget" type="range" min="5" max="150" step="1" value="5">
       </div>
@@ -77,8 +77,8 @@
 
     <section class="vats" id="vats" aria-label="Enchant overview"></section>
 
-    <!-- ======= consumables ======= -->
-    <section class="panel">
+    <!-- ======= consumables (off for now) ======= -->
+    <section class="panel cons-only" hidden>
       <div class="sect-head">
         <h2>Consumables <small>for one raid night</small></h2>
         <span class="legend">Tick any you want · change how many with the number box</span>
@@ -92,12 +92,12 @@
         <h2>Shopping list</h2>
         <span class="totals" id="totals"></span>
       </div>
-      <div class="lists">
+      <div class="lists one">
         <div>
           <h3>Enchanting materials <span class="muted" id="mat-note"></span></h3>
           <table class="tbl" id="mat-table"></table>
         </div>
-        <div>
+        <div class="cons-only" hidden>
           <h3>Consumables</h3>
           <table class="tbl" id="cons-table"></table>
         </div>
