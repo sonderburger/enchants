@@ -38,7 +38,13 @@ const S = {
   cons: {},            // category -> Set(item ids)
   qty: {},             // category -> number
   upgrade: false,
+  preset: "budget",    // which button is lit: "budget", "bis" or null for a custom pick
 };
+function markPreset(p) {
+  S.preset = p;
+  $("#btn-budget").classList.toggle("active", p === "budget");
+  $("#btn-bis").classList.toggle("active", p === "bis");
+}
 
 /* ------------------------------------------------------------------ money */
 function money(c, short) {
@@ -127,11 +133,12 @@ function current(slot) {          // what the selected guild member already has 
   if (!m) return null;
   const group = SETUP_GROUPS[S.setup][slot];
   if ((slot === "Weapon" || slot === "Off-hand" || slot === "Necklace") && !m.items?.[slot]) return { empty: true };
-  if (m.miss?.includes(slot)) return { missing: true };
-  if (m.ench) {                                        // full gear lookup: anything not listed has no enchant
-    if (!m.ench[slot]) return { missing: true };
-  } else if (slot === "Necklace" || (slot === "Off-hand" && S.setup === "1H+OH")) {
-    return { unknown: true };                          // wowaudit doesn't check these
+  if (m.checked) {                                     // full per-slot lookup from wowaudit
+    if (!m.checked.includes(slot)) return { unknown: true };
+    if (!m.ench?.[slot]) return { missing: true, temp: m.temp?.[slot] };
+  } else {
+    if (m.miss?.includes(slot)) return { missing: true };
+    if (slot === "Necklace" || (slot === "Off-hand" && S.setup === "1H+OH")) return { unknown: true };
   }
   const text = m.ench?.[slot] || null;
   return { text: text || "enchanted", key: text && group ? matchEnchant(text, group) : null };
@@ -246,10 +253,18 @@ function renderEnchants() {
     if (slot === "Weapon" || slot === "Off-hand") label.append(el("div", { class: "have", style: "color:var(--muted)", text: GROUP_LABEL[group] }));
     if (cur?.empty) label.append(el("div", { class: "have", text: "nothing equipped" }));
     else if (cur?.unknown) label.append(el("div", { class: "have", style: "color:var(--muted)", text: "not tracked — check in game" }));
-    else if (cur?.missing) label.append(el("div", { class: "have miss", text: "✗ no enchant" }));
+    else if (cur?.missing) {
+      label.append(el("div", { class: "have miss", text: "✗ no enchant" }));
+      if (cur.temp) label.append(el("div", { class: "have temp", text: `only ${cur.temp} (temporary)` }));
+    }
     else if (cur?.text) label.append(el("div", { class: "have ok", text: "✓ " + cur.text }));
     const row = el("div", { class: "opts", role: "group", "aria-label": slot });
     const locked = slotLocked(slot);
+    if (cur?.text && cur.text !== "enchanted" && !opts.some(o => o.k === cur.key)) {
+      const [nm, st] = cur.text.replace(/^Enchant [^-]+- /, "").split(/ \((.*)\)$/);
+      row.append(el("div", { class: "opt current", title: "What this character has now" },
+        el("span", { class: "on", text: nm }), el("span", { class: "st", text: st || "" }), el("span", { class: "pr", text: "current" })));
+    }
     for (const o of opts) {
       const owned = cur?.key === o.k;
       const bisIdx = (S.spec.bis[slot] || []).indexOf(o.k);
@@ -260,7 +275,7 @@ function renderEnchants() {
         "aria-checked": checked ? "true" : "false", "aria-disabled": (!o.e.k || owned || (locked && !owned)) ? "true" : null,
         onclick: () => {
           if (!o.e.k || owned) return;
-          S.ench[slot] = checked ? null : o.k;
+          S.ench[slot] = checked ? null : o.k; markPreset(null);
           if (!S.ench[slot]) delete S.ench[slot];
           renderAll();
         },
@@ -318,7 +333,7 @@ function table(tbody, rows, empty) {
   for (const [id, q] of rows) {
     const p = price(id);
     if (p == null) unk = true; else sum += p * q;
-    tbody.append(el("tr", {}, el("td", { text: iname(id) }), el("td", { class: "n", text: q }),
+    tbody.append(el("tr", {}, el("td", {}, el("a", { href: `https://www.wowhead.com/forever/item=${id}`, target: "_blank", rel: "noopener", text: iname(id) })), el("td", { class: "n", text: q }),
       el("td", { class: "n" + (p == null ? " unk" : ""), text: p == null ? "?" : money(p) }),
       el("td", { class: "n" + (p == null ? " unk" : ""), text: p == null ? "?" : money(p * q) })));
   }
@@ -368,6 +383,7 @@ function renderMacros() {
 }
 function renderAll() {
   renderEnchants(); renderCons(); renderShopping();
+  if (window.$WowheadPower?.refreshLinks) try { $WowheadPower.refreshLinks(); } catch {}
   try { localStorage.setItem("rkp", JSON.stringify({ spec: S.spec?.id, setup: S.setup, ench: S.ench,
     cons: Object.fromEntries(Object.entries(S.cons).map(([k, v]) => [k, [...v]])), qty: S.qty, member: S.member?.name })); } catch {}
 }
@@ -402,7 +418,10 @@ function chooseSpec(spec, restore) {
   S.qty = {};
   renderSpecs();
   $("#planner").hidden = false;
-  if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); }
+  if (restore) Object.assign(S, restore); else { autoEnchants(+$("#ebudget").value); autoConsumables(+$("#cbudget").value); markPreset("budget"); }
+  const g = el("a", { href: `https://www.method.gg/wow-forever/class-guides/${spec.guide}/enchants-and-consumables`, target: "_blank", rel: "noopener",
+    text: `Method's ${spec.cls === "Mage" || spec.cls === "Warlock" ? spec.cls : spec.spec + " " + spec.cls} enchants & consumables guide ↗` });
+  $("#guide-link").replaceChildren("Picks follow ", g, " — hover any item in the shopping list for its Wowhead tooltip.");
   if (S.member) $("#pe-name").value = S.member.name;
   location.hash = S.member ? "c=" + memberSlug(S.member) + "&s=" + spec.id : "s=" + spec.id;
   renderAll();
@@ -502,14 +521,14 @@ async function boot() {
   $("#tab-anon").onclick = () => setMode("anon");
   $("#weapon").onchange = e => { S.setup = e.target.value; autoEnchants(+$("#ebudget").value); renderAll(); };
   let t1, t2;
-  $("#ebudget").oninput = e => { $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); renderAll(); }, 60); };
+  $("#ebudget").oninput = e => { $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); markPreset("budget"); renderAll(); }, 60); };
   $("#cbudget").oninput = e => { $("#cbudget-out").textContent = e.target.value + "g"; clearTimeout(t2); t2 = setTimeout(() => { autoConsumables(+e.target.value); renderAll(); }, 60); };
   $("#btn-budget").onclick = () => {
     for (const id of ["ebudget", "cbudget"]) { $("#" + id).value = 5; $(`#${id}-out`).textContent = "5g"; }
-    S.qty = {}; autoEnchants(5); autoConsumables(5); renderAll();
+    S.qty = {}; autoEnchants(5); autoConsumables(5); markPreset("budget"); renderAll();
   };
-  $("#btn-bis").onclick = () => { bisEnchants(); renderAll(); };
-  $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; renderAll(); };
+  $("#btn-bis").onclick = () => { bisEnchants(); markPreset("bis"); renderAll(); };
+  $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; markPreset(null); renderAll(); };
   $("#upgrade").onchange = e => { S.upgrade = e.target.checked; autoEnchants(+$("#ebudget").value); renderAll(); };
   $("#pe-name").oninput = renderMacros;
   document.addEventListener("click", e => {

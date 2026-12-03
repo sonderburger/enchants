@@ -19,8 +19,7 @@ h3 { font-size: 13px; color: var(--gold); text-transform: uppercase; letter-spac
   padding: 18px 24px; border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, #1d1a14 0%, var(--bg) 100%); }
 .brand { display: flex; align-items: center; gap: 12px; }
-.logo { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 22px;
-  color: #1b1405; background: radial-gradient(circle at 35% 30%, #ffe28a, var(--gold) 45%, var(--gold2)); }
+.logo { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 6px #0008); }
 h1 { font-size: 20px; color: var(--gold); }
 .sub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
 .modes { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
@@ -64,6 +63,13 @@ button { cursor: pointer; border-radius: 8px; border: 1px solid var(--line); bac
 button:hover { border-color: #55556a; }
 button.primary { background: var(--gold); color: #1b1405; border-color: var(--gold); font-weight: 650; }
 button.ghost { background: none; }
+.buttons button.active { background: var(--gold); color: #1b1405; border-color: var(--gold); font-weight: 650; }
+.buttons button.primary:not(.active) { background: var(--panel2); color: var(--text); border-color: var(--line); font-weight: 400; }
+a { color: var(--gold); }
+.tbl td a { color: inherit; text-decoration: none; border-bottom: 1px dotted #6b6b7d; }
+.opt.current { cursor: default; border-color: var(--good); background: #17241a; }
+.opt.current::before { content: "✓"; border: 0; color: var(--good); font-weight: 700; top: 7px; left: 11px; width: auto; height: auto; }
+.have.temp { color: #e0a84e; }
 .check { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
 .check input { accent-color: var(--gold); }
 

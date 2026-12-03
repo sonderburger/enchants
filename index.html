@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raid Kit Planner · Burger Enchants</title>
 <meta name="description" content="Pick your WoW Forever class and spec, set a budget, and get an enchanting materials + consumables shopping list with a TSM search string.">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
+<script>const whTooltips = { colorLinks: true, iconizeLinks: false, renameLinks: false };</script>
+<script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <div class="logo" aria-hidden="true">✦</div>
+    <img class="logo" src="logo.png" alt="" width="48" height="48">
     <div>
       <h1>Raid Kit Planner</h1>
       <p class="sub">Enchants &amp; consumables for WoW Forever · enchanting by <b>Burger Blink</b></p>
@@ -41,6 +44,7 @@
     <div id="spec-row" hidden>
       <div class="lbl">Spec</div>
       <div id="specs" class="specs"></div>
+      <p class="hint" id="guide-link"></p>
     </div>
   </section>
 
@@ -125,7 +129,7 @@
 </main>
 
 <footer>
-  <p>Enchant picks and consumables from Method's WoW Forever class guides. Recipes from ProEnchanters, prices from TSM <span id="price-date"></span>.
+  <p>Enchant picks and consumables from <a href="https://www.method.gg/wow-forever/class-guides" target="_blank" rel="noopener">Method's WoW Forever class guides</a>; item info from <a href="https://www.wowhead.com/forever" target="_blank" rel="noopener">Wowhead</a>. Recipes from ProEnchanters, prices from TSM <span id="price-date"></span>.
   Character enchants from wowaudit <span id="guild-date"></span>. Not affiliated with Blizzard.</p>
 </footer>
 <script src="app.js"></script>
