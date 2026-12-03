@@ -26,7 +26,7 @@ jobs:
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
           GUILD_SLUG: sonder
           REGION: us
-          PROBE_HOUSES: "1"
+          AH_HOUSE: "113"
         run: node tools/sync_guild.mjs
       - name: Commit
         run: |
