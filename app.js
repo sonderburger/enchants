@@ -423,7 +423,8 @@ const ANCHORS = {
   // weapon-setup tweaks on top of the race one (what's held in the off hand changes where it sits)
   "Undead-MALE|1H+Shield":   { Gloves: [58, 55], "Off-hand": [66, 56] },
   "Undead-FEMALE|DW":        { "Off-hand": [58.5, 61.5] },
-  "Tauren-MALE|DW":          { "Off-hand": [66, 61] },
+  "Tauren-MALE|DW":          { "Off-hand": [73, 65] },
+  "Tauren-MALE|1H+Shield":   { "Off-hand": [79, 56] },
   default:         { Necklace: [44, 41.5], Chest: [46, 48], Bracer: [32, 54.6], Weapon: [27, 60.6], Legs: [47, 66], Cloak: [61, 40], Gloves: [66, 54.6], "Off-hand": [71, 58.6], Boots: [54, 79] },
   outline:         { Necklace: [50, 21], Chest: [45, 30], Bracer: [29, 45], Weapon: [26, 53], Legs: [44, 72], Cloak: [66, 25], Gloves: [72, 49], "Off-hand": [74, 54], Boots: [56, 95] },
 };
