@@ -253,13 +253,14 @@ function current(slot) {          // what the selected guild member already has 
 }
 
 /* ------------------------------------------------------------------ option lists */
-function slotOptions(slot, trim) {
+function slotOptions(slot, trim, full) {      // full: every option, not just the good-value ones (for the ranked lists)
   const spec = S.spec, group = SETUP_GROUPS[S.setup][slot];
   if (!group) return [];
   const all = Object.entries(S.cat.enchants).filter(([, e]) => inGroup(e, group))
     .map(([k, e]) => ({ k, e, s: score(k, spec, slot), ...enchantCost(k) })).filter(o => o.s > 0)
     .filter(o => S.bop || !o.e.bop || o.k === current(slot)?.key)
     .filter(o => !(slot === "Chest" && /Armor Kit/.test(o.e.n) && !(spec.bis.Chest || []).includes(o.k) && o.k !== current(slot)?.key));
+  if (full) return all.sort((a, b) => a.s - b.s || a.c - b.c);
   const known = all.filter(o => o.e.k).sort((a, b) => (a.c - b.c) || (b.s - a.s));
   const keep = new Map(); let best = 0;
   for (const o of known) if (o.s > best + 1e-9) { keep.set(o.k, o); best = o.s; }
@@ -448,7 +449,7 @@ function vatsOptions(slot) {
   if (!SETUP_GROUPS[S.setup][slot] || current(slot)?.empty) return [];
   const cur = current(slot);
   const lim = S.preset === "bis" ? Infinity : +$("#ebudget").value * 10000;      // only what fits the budget
-  const ranked = slotOptions(slot).filter(o => o.k === cur?.key || o.k === S.ench[slot] || (o.e.k && o.c <= lim))
+  const ranked = slotOptions(slot, false, true).filter(o => o.k === cur?.key || o.k === S.ench[slot] || (o.e.k && o.c <= lim))
     .sort((a, b) => b.s - a.s || a.c - b.c);
   ranked.forEach((o, i) => { o.rank = i + 1; o.owned = o.k === cur?.key; });
   const keep = ranked.slice(0, 3);
