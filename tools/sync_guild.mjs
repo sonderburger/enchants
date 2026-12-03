@@ -70,7 +70,7 @@ async function syncPrices() {
       console.log(`house ${h.id}: ${d?.auctions?.length ?? 0} auctions, sample mins ${JSON.stringify(m)}`);
     }
   }
-  const house = (env.AH_HOUSE && { id: env.AH_HOUSE, name: `house ${env.AH_HOUSE}` }) || houses.find(h => (h.name || "").toLowerCase().includes(FACTION)) || { id: FACTION === "horde" ? 6 : 2 };
+  const house = (env.AH_HOUSE && { id: env.AH_HOUSE, name: "PvP Horde" }) || houses.find(h => (h.name || "").toLowerCase().includes(FACTION)) || { id: FACTION === "horde" ? 6 : 2 };
   const min = {}, qty = {};
   let seen = 0;
   for (const path of [`/data/wow/ruleset/${RULESET}/auctions/${house.id}`, `/data/wow/ruleset/${RULESET}/auctions/${house.id}/commodities`]) {
