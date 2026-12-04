@@ -275,3 +275,28 @@ tr.bop td { color: var(--muted, #9a9aa8); }
 }
 button.cp { background: none; border: 0; padding: 0 6px 0 0; font-size: 13px; cursor: pointer; opacity: .55; vertical-align: -1px; }
 button.cp:hover { opacity: 1; transform: none; }
+
+/* Burger Vision */
+.bv-gate { display: flex; justify-content: center; margin: 26px 0 10px; }
+button.big.bv { font-size: 17px; padding: 14px 26px; color: var(--ph, #6dff8e); border-color: #2f6b3d; background: #0b1f10; box-shadow: 0 0 14px #6dff8e33; }
+button.big.bv:hover { box-shadow: 0 0 22px #6dff8e66; }
+.bv-panel { margin-top: 14px; display: block; }
+.bv-wrap { overflow-x: auto; }
+table.bv { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: #c9f5d2; }
+table.bv th { text-align: left; color: var(--ph, #6dff8e); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; padding: 8px 10px; border-bottom: 1px solid #2f6b3d; }
+table.bv td { padding: 7px 10px; border-bottom: 1px solid #1a3a22; vertical-align: top; }
+table.bv .n { text-align: right; }
+table.bv tr.attuned td { background: #6dff8e10; }
+table.bv tr.none td { opacity: .6; }
+.bv-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.bv-name:hover { text-decoration: underline; }
+td.pips { white-space: nowrap; }
+.pip { display: inline-block; width: 11px; height: 11px; margin-right: 3px; border-radius: 2px; border: 1px solid #2f6b3d; background: #08150b; vertical-align: middle; }
+.pip.done { background: var(--ph, #6dff8e); border-color: var(--ph, #6dff8e); box-shadow: 0 0 5px #6dff8e88; }
+.pip.prog { background: var(--gold, #f2c14e); border-color: var(--gold, #f2c14e); box-shadow: 0 0 5px #f2c14e88; }
+td.now .step { font-weight: 700; }
+tr.attuned td.now .step { color: var(--ph, #6dff8e); }
+tr.prog td.now .step { color: var(--gold, #f2c14e); }
+td.now .where { color: #8fb79a; font-size: 11.5px; margin-top: 2px; }
+.bv-foot { color: #6f9a7a; font-size: 11px; margin-top: 10px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.bv-gate[hidden], .bv-panel[hidden] { display: none; }

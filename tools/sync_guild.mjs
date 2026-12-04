@@ -8,6 +8,7 @@ const GUILD = (env.GUILD_SLUG || "sonder").toLowerCase();
 const MIN_LEVEL = Number(env.MIN_LEVEL || 1);
 const NS = `profile-forever-${REGION}`;
 const API = `https://${REGION}.api.blizzard.com`;
+const ONY_CHAIN = new Set([4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, 6582, 6583, 6584, 6585, 6601, 6602]);
 const FILE = new URL("../data/guild.json", import.meta.url);
 const PRICES = new URL("../data/prices.json", import.meta.url);
 const CATALOG = new URL("../data/catalog.json", import.meta.url);
@@ -145,6 +146,15 @@ await pool(members, 6, async m => {
   const media = await get(`/profile/wow/character/${encodeURIComponent(m.slug)}/character-media`).catch(() => null);
   const asset = k => media?.assets?.find(a => a.key === k)?.value;
   if (asset("avatar") || asset("main-raw") || asset("main")) m.img = { avatar: asset("avatar"), full: asset("main-raw") || asset("main") };
+  // Horde Onyxia attunement: which chain quests are done / in progress (quest log is public on the armory)
+  if (m.level >= 50) {
+    const base = `/profile/wow/character/${encodeURIComponent(m.slug)}/quests`;
+    const [log, done] = await Promise.all([get(base).catch(() => null), get(base + "/completed").catch(() => null)]);
+    if (log || done) {
+      const pick = list => (list || []).map(q => q.id).filter(id => ONY_CHAIN.has(id));
+      m.ony = { done: pick(done?.quests), prog: pick(log?.in_progress) };
+    } else if (before?.ony) m.ony = before.ony;
+  }
   else if (before?.img) m.img = before.img;
   m.items = {}; m.ench = {}; m.checked = []; m.miss = []; m.inv = {};
   for (const it of eq.equipped_items) {

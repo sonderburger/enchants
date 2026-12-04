@@ -719,8 +719,74 @@ function guessSpec(m) {
   return list.find(s => s.role === role && (s.id === pref[m.cls] || role !== "Melee")) || list.find(s => s.role === role)
     || list.find(s => s.id === dflt[m.cls]) || list[0] || null;
 }
+/* ------------------------------------------------------------------ Burger Vision: Horde Onyxia attunement */
+const ONY_STEPS = [
+  { id: 4903, g: "Rend", n: "Warlord's Command", w: "LBRS: kill Wyrmthalak, Omokk and Voone, loot the Important Blackrock Documents, back to Goretooth in Kargath" },
+  { id: 4941, g: "Rend", n: "Eitrigg's Wisdom", w: "Talk to Eitrigg in Orgrimmar, then turn in to Thrall" },
+  { id: 4974, g: "Rend", n: "For The Horde!", w: "UBRS: bring the Head of Rend Blackhand to Thrall" },
+  { id: 6566, g: "Rexxar", n: "What the Wind Carries", w: "Talk to Thrall" },
+  { id: 6567, g: "Rexxar", n: "The Champion of the Horde", w: "Find Rexxar walking the road in Desolace" },
+  { id: 6568, g: "Rexxar", n: "The Testament of Rexxar", w: "Bring it to Myranda the Hag at Sorrow Hill, Western Plaguelands" },
+  { id: 6569, g: "Rexxar", n: "Oculus Illusions", w: "UBRS: 20 Black Dragonspawn Eyes for Myranda" },
+  { id: 6570, g: "Rexxar", n: "Emberstrife", w: "Emberstrife's Den in Dustwallow Marsh, use the Amulet of Draconic Subversion" },
+  { id: 6582, g: "Skulls", n: "Test of Skulls: Scryer", w: "Elite dragon southwest of Everlook, Winterspring" },
+  { id: 6583, g: "Skulls", n: "Test of Skulls: Somnus", w: "Elite dragon near the Sunken Temple, Swamp of Sorrows" },
+  { id: 6584, g: "Skulls", n: "Test of Skulls: Chronalis", w: "Elite dragon at the Caverns of Time, Tanaris" },
+  { id: 6585, g: "Skulls", n: "Test of Skulls: Axtroz", w: "Elite dragon on the road to Grim Batol, Wetlands" },
+  { id: 6601, g: "Drakkisath", n: "Ascension...", w: "Take the amulet from Emberstrife to Rexxar in Desolace" },
+  { id: 6602, g: "Drakkisath", n: "Blood of the Black Dragon Champion", w: "UBRS: kill General Drakkisath, bring his blood to Rexxar" },
+];
+const SKULLS = [6582, 6583, 6584, 6585];
+function onyStatus(m) {
+  const done = new Set(m.ony?.done || []), prog = new Set(m.ony?.prog || []);
+  if (done.has(6602)) return { done, prog, state: "attuned", now: "Attuned - Drakefire Amulet" };
+  const active = ONY_STEPS.filter(s => prog.has(s.id));
+  // the next step is the first one not done; the four skulls can be done in any order
+  let next = ONY_STEPS.find(s => !done.has(s.id));
+  if (next && SKULLS.includes(next.id) && done.has(6570)) next = { n: "Test of Skulls", w: ONY_STEPS.filter(s => SKULLS.includes(s.id) && !done.has(s.id)).map(s => s.n.replace("Test of Skulls: ", "")).join(", ") + " left" };
+  if (!done.size && !active.length) return { done, prog, state: "none", now: "Not started", where: "Warlord Goretooth's Command drops in LBRS (level 55+)" };
+  if (active.length) return { done, prog, state: "prog", now: active.map(s => s.n).join(" + "), where: active.map(s => s.w).join(" / ") };
+  return { done, prog, state: "prog", now: "Pick up: " + next.n, where: next.w };
+}
+function renderBurgerVision() {
+  const box = $("#burgervision");
+  const rows = S.guild.members.filter(m => m.level >= 55 || m.ony?.done?.length || m.ony?.prog?.length)
+    .map(m => ({ m, st: onyStatus(m) }))
+    .sort((a, b) => b.st.done.size - a.st.done.size || b.m.level - a.m.level || a.m.name.localeCompare(b.m.name));
+  const count = k => rows.filter(r => r.st.state === k).length;
+  const groups = ["Rend", "Rexxar", "Skulls", "Drakkisath"];
+  box.replaceChildren(
+    el("div", { class: "vats-head" },
+      el("span", { text: "BURGER VISION · HORDE ONYXIA ATTUNEMENT" }),
+      el("span", { text: `${count("attuned")} ATTUNED · ${count("prog")} IN PROGRESS · ${count("none")} NOT STARTED` })),
+    el("div", { class: "bv-wrap" }, el("table", { class: "bv" },
+      el("thead", {}, el("tr", {}, el("th", { text: "Character" }), el("th", { class: "n", text: "Lvl" }),
+        ...groups.map(g => el("th", { class: "grp", text: g })), el("th", { text: "Current step" }))),
+      el("tbody", {}, ...rows.map(({ m, st }) => el("tr", { class: st.state },
+        el("td", {}, el("button", { class: "bv-name", style: `color:${CLASSES[m.cls].color}`, text: m.name, title: "Open this character",
+          onclick: () => { chooseMember(m); window.scrollTo({ top: 0, behavior: "smooth" }); } })),
+        el("td", { class: "n", text: m.level }),
+        ...groups.map(g => el("td", { class: "pips" }, ...ONY_STEPS.filter(s => s.g === g).map(s =>
+          el("span", { class: "pip " + (st.done.has(s.id) ? "done" : st.prog.has(s.id) ? "prog" : ""), title: s.n + (st.done.has(s.id) ? " - done" : st.prog.has(s.id) ? " - in progress" : "") })))),
+        el("td", { class: "now" }, el("div", { class: "step", text: (st.state === "attuned" ? "✅ " : st.state === "prog" ? "⚙️ " : "") + st.now }),
+          st.where ? el("div", { class: "where", text: st.where }) : null)))))),
+    el("div", { class: "bv-foot", text: `Quest logs from the Battle.net armory, ${S.guild.updated ? "refreshed " + new Date(S.guild.updated).toLocaleString() : "refreshed hourly"}` }));
+}
+function updateBurgerGate() {
+  const on = S.member?.name === "Burger Blink";
+  $("#bv-gate").hidden = !on;
+  if (!on) { $("#burgervision").hidden = true; $("#bv-btn").textContent = "👁️ Enter Burger Vision"; }
+}
+function toggleBurgerVision() {
+  const p = $("#burgervision"), open = p.hidden;
+  p.hidden = !open;
+  $("#bv-btn").textContent = open ? "🙈 Exit Burger Vision" : "👁️ Enter Burger Vision";
+  if (open) { renderBurgerVision(); p.scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+
 function chooseMember(m) {
   S.member = m;
+  updateBurgerGate();
   $("#search").value = m.name;
   $("#results").hidden = true;
   const cls = m.cls;
@@ -855,6 +921,7 @@ async function boot() {
   $("#ebudget").oninput = e => { sliderAnim++; $("#ebudget-out").textContent = e.target.value + "g"; clearTimeout(t1); t1 = setTimeout(() => { autoEnchants(+e.target.value); markPreset(null); renderAll(); }, 60); };
   $("#cbudget").oninput = e => { $("#cbudget-out").textContent = e.target.value + "g"; clearTimeout(t2); t2 = setTimeout(() => { autoConsumables(+e.target.value); renderAll(); }, 60); };
   $("#btn-budget").onclick = () => budgetLoadout();
+  $("#bv-btn").onclick = toggleBurgerVision;
   $("#btn-bis").onclick = () => unlimitedBudget();
   $("#btn-clear").onclick = () => { S.ench = {}; S.cons = {}; markPreset(null); renderAll(); };
   $("#upgrade").onchange = e => { S.upgrade = e.target.checked; rerunPreset(); };
