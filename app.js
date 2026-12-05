@@ -635,6 +635,11 @@ function renderShopping() {
     : `Total <b>${(a.unk ? "≥ " : "") + money(a.sum)}</b>`;
   const names = [...new Set([...mats, ...cons].filter(([id]) => !S.cat.items[id]?.bop).map(([id]) => iname(id)))];
   $("#tsm-all").value = names.map(n => `${n}/exact`).join(";");
+  // Auctionator shopping list import: Title^"Item";;0;0;0;0;0;0;0;0;;#;;qty^...
+  const qty = new Map();
+  for (const [id, q] of [...mats, ...cons]) if (!S.cat.items[id]?.bop) qty.set(iname(id), (qty.get(iname(id)) || 0) + q);
+  const title = `Burger Enchants ${S.member?.name || S.spec?.spec || ""}`.trim().replace(/[\^";]/g, "");
+  $("#auctionator").value = qty.size ? [title, ...[...qty].map(([n, q]) => `"${n.replace(/"/g, "")}";;0;0;0;0;0;0;0;0;;#;;${q}`)].join("^") : "";
 
   renderMacros();
 }
