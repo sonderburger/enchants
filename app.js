@@ -638,7 +638,7 @@ function renderShopping() {
   // Auctionator shopping list import: Title^"Item";;0;0;0;0;0;0;0;0;;#;;qty^...
   const qty = new Map();
   for (const [id, q] of [...mats, ...cons]) if (!S.cat.items[id]?.bop) qty.set(iname(id), (qty.get(iname(id)) || 0) + q);
-  const title = `Burger Enchants ${S.member?.name || S.spec?.spec || ""}`.trim().replace(/[\^";]/g, "");
+  const title = "Enchant Shopping List";
   $("#auctionator").value = qty.size ? [title, ...[...qty].map(([n, q]) => `"${n.replace(/"/g, "")}";;0;0;0;0;0;0;0;0;;#;;${q}`)].join("^") : "";
 
   renderMacros();
