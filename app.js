@@ -789,7 +789,89 @@ function toggleBurgerVision() {
   if (open) { renderBurgerVision(); p.scrollIntoView({ behavior: "smooth", block: "start" }); }
 }
 
+const inventorySlots = { 1: "Head", 2: "Necklace", 5: "Chest", 7: "Legs", 8: "Boots",
+  9: "Bracer", 10: "Gloves", 15: "Cloak", 16: "Weapon", 17: "Off-hand", 18: "Ranged" };
+
+function parseGear(raw, member) {
+  const invalid = () => { throw new Error("Paste a complete WoW or planner export."); };
+  let data;
+  if (raw.startsWith("{")) {
+    try { data = JSON.parse(raw); } catch { invalid(); }
+    if (data.version !== 1 || !data.items || !data.ench || !data.inv) invalid();
+  } else if (raw.startsWith("SG1;")) {
+    const [, first, ...pieces] = raw.replace(/[\r\n]/g, "").split(";");
+    if (pieces.pop() !== "END") throw new Error("The export is cut off. Run /sg and copy the full string through ;END.");
+    // Original Forever exports put the surname in its own field.
+    const surname = pieces.length && !pieces[0].includes(":") ? pieces.shift() : "";
+    const name = surname ? first + " " + surname : first;
+    if (!surname && member.name.startsWith(first + " ")) {
+      throw new Error("This export is missing your surname. Update Sonder Gear to 1.0.2 or later and run /sg again.");
+    }
+    data = { name, items: {}, ench: {}, inv: {}, ids: {} };
+    for (const piece of pieces) {
+      const match = /^(\d+):(\d+):(\d*):INVTYPE_([A-Z0-9_]+):(.+)$/.exec(piece);
+      if (!match) throw new Error("An equipment entry is unreadable. Copy the entire /sg string again.");
+      const [, index, id, enchant, type, item] = match;
+      const slot = inventorySlots[index];
+      if (!slot) continue;
+      if (data.items[slot]) invalid();
+      data.items[slot] = item;
+      data.ids[slot] = id;
+      if (+enchant) data.ench[slot] = "Enchant #" + enchant;
+      if (slot === "Weapon" || slot === "Off-hand") data.inv[slot] = type === "2HWEAPON" ? "TWOHWEAPON" : type;
+    }
+  } else {
+    const fields = raw.split(";");
+    if (fields.length !== 19) invalid();
+    data = { name: fields[0], items: {}, ench: {}, inv: {} };
+    for (const [index, slot] of Object.entries(inventorySlots)) {
+      if (!fields[index]) continue;
+      const match = /^(\d+):(\d*):INVTYPE_([A-Z0-9]+)$/.exec(fields[index]);
+      if (!match) invalid();
+      const [, id, enchant, type] = match;
+      data.items[slot] = iname(id);
+      if (+enchant) data.ench[slot] = "Enchant #" + enchant;
+      if (slot === "Weapon" || slot === "Off-hand") data.inv[slot] = type === "2HWEAPON" ? "TWOHWEAPON" : type;
+    }
+  }
+  if (data.name !== member.name) throw new Error("Select the character matching this export first.");
+  const gear = { ids: {}, items: {}, ench: {}, inv: {}, checked: [], miss: [] };
+  for (const slot of SLOT_ORDER) {
+    const item = data.items[slot], enchant = data.ench[slot], type = data.inv[slot];
+    if (item === undefined) continue;
+    if (![item, enchant, type].every(v => v === undefined || (typeof v === "string" && v.trim() && v.length <= 200))) invalid();
+    gear.items[slot] = item;
+    if (typeof data.ids?.[slot] === "string" && /^\d+$/.test(data.ids[slot])) gear.ids[slot] = data.ids[slot];
+    gear.checked.push(slot);
+    if (enchant) gear.ench[slot] = enchant;
+    else gear.miss.push(slot);
+    if (type) gear.inv[slot] = type;
+  }
+  if (!gear.checked.length) invalid();
+  return gear;
+}
+
 function chooseMember(m) {
+  const panel = $("#gear"), field = $("#gear-data"), status = $("#gear-status");
+  const original = m.original || m;
+  panel.hidden = false;
+  field.value = status.textContent = "";
+  $("#gear-reset").hidden = !m.original;
+  $("#gear-reset").onclick = () => chooseMember(original);
+  $("#gear-export").onclick = () => {
+    field.value = JSON.stringify({ version: 1, name: m.name, ids: m.ids, items: m.items, ench: m.ench || {}, inv: m.inv || {} });
+    field.select();
+    status.textContent = "Copy the selected gear with Ctrl+C or Cmd+C.";
+  };
+  $("#gear-use").onclick = () => {
+    let gear;
+    try { gear = parseGear(field.value.trim(), original); }
+    catch (err) { status.textContent = err.message; return; }
+    const spec = S.spec;
+    chooseMember({ ...original, ...gear, original });
+    if (spec && spec !== S.spec) chooseSpec(spec);
+    status.textContent = "Imported " + gear.checked.length + " tracked items. Shared links still use armory gear.";
+  };
   S.member = m;
   updateBurgerGate();
   $("#search").value = m.name;
@@ -802,12 +884,12 @@ function chooseMember(m) {
     el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}` }, el("img", { src: m.img?.avatar || classIcon(cls), alt: cls })),
     el("div", {},
       el("div", { class: "nm" }, m.name, el("a", { class: "armory", href: armoryUrl(m), target: "_blank", rel: "noopener", text: "Armory ↗" })),
-      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls}` }),
+      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls}${m.original ? " · Imported gear" : ""}` }),
       missing.length
         ? el("div", { class: "ds miss", text: `Missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` })
         : el("div", { class: "ds ok", text: "Every tracked slot is enchanted" })));
 
-  renderRoster(cls, m);
+  renderRoster(cls, original);
   $("#upgrade-wrap").hidden = false;
   S.cls = cls;
   const spec = guessSpec(m);
@@ -864,7 +946,14 @@ function setupSearch() {
 }
 
 /* ------------------------------------------------------------------ boot */
-async function getJSON(url) { try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? r.json() : null; } catch { return null; } }
+// Use the snapshots published by the guild's hourly refresh, independent of this fork.
+const guildDataURL = "https://raw.githubusercontent.com/sonderburger/enchants/main/data/";
+async function getJSON(url) {
+  try {
+    const r = await fetch(url, { cache: "no-cache" });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
 document.addEventListener("error", e => {          // icon CDN unreachable: fall back to a coloured letter
   const img = e.target;
   if (img.tagName !== "IMG" || img.dataset.fb || img.closest(".vats-fig")) return;
@@ -874,9 +963,13 @@ document.addEventListener("error", e => {          // icon CDN unreachable: fall
   img.replaceWith(span);
 }, true);
 async function boot() {
-  S.cat = await getJSON("data/catalog.json");
+  const [catalog, live, guild] = await Promise.all([
+    getJSON("data/catalog.json"),
+    getJSON(guildDataURL + "prices.json"),
+    getJSON(guildDataURL + "guild.json"),
+  ]);
+  S.cat = catalog;
   if (!S.cat) { document.body.prepend(el("p", { class: "warn", text: "Could not load data/catalog.json" })); return; }
-  const live = await getJSON("data/prices.json");
   let priceSrc = "TSM";
   if (live?.p && Object.keys(live.p).length) {
     for (const [id, p] of Object.entries(live.p)) if (S.cat.items[id]) { S.cat.items[id].p = p; S.cat.items[id].s = "ah"; }
@@ -899,7 +992,7 @@ async function boot() {
     tickPrices(); setInterval(tickPrices, 60000);
   }
 
-  S.guild = await getJSON("data/guild.json");
+  S.guild = guild;
   // characters the armory has no gear for (very low level) can't be planned, so leave them off the lists
   if (S.guild?.members) S.guild.members = S.guild.members.filter(m => m.items && Object.keys(m.items).length);
   if (S.guild?.members?.length) {

@@ -300,3 +300,8 @@ tr.prog td.now .step { color: var(--gold, #f2c14e); }
 td.now .where { color: #8fb79a; font-size: 11.5px; margin-top: 2px; }
 .bv-foot { color: #6f9a7a; font-size: 11px; margin-top: 10px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .bv-gate[hidden], .bv-panel[hidden] { display: none; }
+
+#gear { margin-top: 14px; min-width: 0; }
+#gear summary { cursor: pointer; color: var(--gold); }
+#gear textarea { display: block; margin: 8px 0; font: 12px/1.4 monospace; }
+#gear button { margin-bottom: 4px; }

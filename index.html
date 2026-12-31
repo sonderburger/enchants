@@ -40,6 +40,21 @@
       <div id="roster-classes" class="iconrow"></div>
       <div id="roster-list" class="roster" hidden></div>
       <div id="char-card" class="char-card" hidden></div>
+      <details id="gear" hidden>
+        <summary>Import / export gear</summary>
+        <p><a href="https://github.com/andrewdens/SonderGear/releases/latest/download/SonderGear.zip">Download Sonder Gear for WoW Forever (.zip)</a></p>
+        <ol class="hint">
+          <li>Extract the SonderGear folder into your WoW Forever Interface\AddOns folder. Restart WoW and enable Sonder Gear.</li>
+          <li>Outside combat, type <strong>/sg</strong> and press Ctrl+C to copy the selected string.</li>
+          <li>Paste it below for this character and click Import gear.</li>
+        </ol>
+        <p class="hint">The planner uses tracked slots and shows permanent enchant IDs. Imports last until reload or character change. Export gear copies the planner?s equipped gear into the box for reuse.</p>
+        <textarea id="gear-data" rows="3" aria-label="Gear export" placeholder="Paste a Sonder Gear or planner export here"></textarea>
+        <button id="gear-use">Import gear</button>
+        <button id="gear-export">Export gear</button>
+        <button id="gear-reset" hidden>Restore armory</button>
+        <p class="hint" role="status" id="gear-status"></p>
+      </details>
     </div>
     <div id="spec-row" hidden>
       <div class="lbl">Spec</div>
@@ -125,6 +140,6 @@
   <section class="vats bv-panel" id="burgervision" hidden aria-label="Burger Vision"></section>
 </main>
 
-<script src="app.js?v=1796496885"></script>
+<script src="app.js?v=1796496890"></script>
 </body>
 </html>
